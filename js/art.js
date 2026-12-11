@@ -48,21 +48,27 @@ function skullFlag(x, y, s = 1) {
   </g>`;
 }
 
-export function ship(x, y, s = 1) {
-  return `<g transform="translate(${x} ${y}) scale(${s})">
+// The player's ship; { enemy: true } gives Krivonos' ship with dark sails.
+export function ship(x, y, s = 1, { enemy = false, flip = false } = {}) {
+  const sail = enemy ? '#3b3b46' : '#fdf6e3';
+  const sail2 = enemy ? '#2e2e38' : '#f4ead0';
+  const sailEdge = enemy ? '#15151a' : '#bfae84';
+  const hull = enemy ? '#4a2a2a' : '#8b5a2b';
+  return `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">
     <rect x="-8" y="-430" width="16" height="420" fill="#5b3a1d"/>
     <rect x="164" y="-350" width="13" height="340" fill="#5b3a1d"/>
     <path d="M300 -50 L410 -115" stroke="#5b3a1d" stroke-width="10" stroke-linecap="round"/>
-    <path d="M176 -340 L402 -112 L190 -125 Z" fill="#f4ead0" stroke="#bfae84" stroke-width="4"/>
-    <path d="M96 -300 Q170 -280 246 -300 L256 -150 Q170 -128 86 -150 Z" fill="#f4ead0" stroke="#bfae84" stroke-width="5"/>
-    <path d="M-125 -335 Q0 -305 125 -335 L135 -150 Q0 -118 -135 -150 Z" fill="#fdf6e3" stroke="#bfae84" stroke-width="5"/>
-    <path d="M-92 -415 Q0 -395 92 -415 L100 -348 Q0 -328 -100 -348 Z" fill="#fdf6e3" stroke="#bfae84" stroke-width="5"/>
+    <path d="M176 -340 L402 -112 L190 -125 Z" fill="${sail2}" stroke="${sailEdge}" stroke-width="4"/>
+    <path d="M96 -300 Q170 -280 246 -300 L256 -150 Q170 -128 86 -150 Z" fill="${sail2}" stroke="${sailEdge}" stroke-width="5"/>
+    <path d="M-125 -335 Q0 -305 125 -335 L135 -150 Q0 -118 -135 -150 Z" fill="${sail}" stroke="${sailEdge}" stroke-width="5"/>
+    <path d="M-92 -415 Q0 -395 92 -415 L100 -348 Q0 -328 -100 -348 Z" fill="${sail}" stroke="${sailEdge}" stroke-width="5"/>
+    ${enemy ? '<path d="M-60 -280 l120 90 M60 -280 l-120 90" stroke="#c0392b" stroke-width="14" stroke-linecap="round"/>' : ''}
     <rect x="-34" y="-455" width="68" height="22" rx="4" fill="#7a4a24" stroke="${INK}" stroke-width="4"/>
     <path d="M0 -455 V-505" stroke="#5b3a1d" stroke-width="6"/>
     ${skullFlag(0, -505, 0.9)}
     <path d="M-280 -80 L-170 -80 L-170 -20 L-280 -20 Z" fill="#7a4a24" stroke="${INK}" stroke-width="6"/>
     <path d="M-285 -20 L250 -20 Q300 -38 330 -72 L305 30 Q265 102 180 112 L-200 112 Q-255 80 -285 20 Z"
-      fill="#8b5a2b" stroke="${INK}" stroke-width="7"/>
+      fill="${hull}" stroke="${INK}" stroke-width="7"/>
     <path d="M-270 14 L318 -6" stroke="#e0b04a" stroke-width="10"/>
     ${[-160, -70, 20, 110, 200].map(cx => `<circle cx="${cx}" cy="50" r="15" fill="#2e1c0c" stroke="#e0b04a" stroke-width="5"/>`).join('')}
     <path d="M-285 -20 h540" stroke="${INK}" stroke-width="5"/>
@@ -177,8 +183,7 @@ const LOC_ART = {
     ${[[150, 640], [215, 615], [280, 650]].map(([x, y]) => `
       <rect x="${x}" y="${y}" width="44" height="36" fill="#efcf96" stroke="${INK}" stroke-width="3"/>
       <path d="M${x - 6} ${y} L${x + 22} ${y - 24} L${x + 50} ${y} Z" fill="#b8432f" stroke="${INK}" stroke-width="3"/>`).join('')}
-    <path d="M410 690 H500 M430 680 V700 M470 680 V700" stroke="${INK}" stroke-width="6"/>
-    ${ship(540, 670, 0.13)}`,
+    <path d="M410 690 H500 M430 680 V700 M470 680 V700" stroke="${INK}" stroke-width="6"/>`,
   papige: () => `
     <ellipse cx="720" cy="390" rx="170" ry="75" fill="#d9b56c" stroke="${INK}" stroke-width="5"/>
     <ellipse cx="720" cy="380" rx="125" ry="48" fill="#8fbf6a"/>
@@ -196,8 +201,13 @@ const LOC_ART = {
     <path d="M1340 270 l50 50 M1390 270 l-50 50" stroke="#c0392b" stroke-width="12" stroke-linecap="round"/>`,
 };
 
-export function mapScene(locations) {
-  const route = 'M450 660 C560 600 560 470 600 430 M840 430 C880 480 890 510 900 550 M1110 560 C1200 470 1250 420 1280 380';
+// Where the ship waits at each location, and the sailing routes between them.
+export const DOCKS = { luka: [525, 668], papige: [578, 468] };
+export const ROUTES = { 'luka-papige': 'M525 668 C610 620 560 530 578 468' };
+
+export function mapScene(locations, at) {
+  const [sx, sy] = DOCKS[at] ?? DOCKS.luka;
+  const route = `${ROUTES['luka-papige']} M840 430 C880 480 890 510 900 550 M1110 560 C1200 470 1250 420 1280 380`;
   const locs = locations.map(l => `
     <g class="loc ${l.open ? 'open' : 'locked'}" data-loc="${l.id}">
       <circle cx="${l.x}" cy="${l.y}" r="190" fill="transparent"/>
@@ -222,28 +232,34 @@ export function mapScene(locations) {
       <text y="-100" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="bold" fill="${INK}">S</text>
     </g>
     ${locs}
+    ${Object.entries(ROUTES).map(([k, d]) => `<path id="route-${k}" d="${d}" fill="none" stroke="none"/>`).join('')}
+    <g id="map-ship" transform="translate(${sx} ${sy})" pointer-events="none"><g class="map-ship-inner">${ship(0, 0, 0.13)}</g></g>
+    <g id="map-pirate" transform="translate(-400 -400)" pointer-events="none">${ship(0, 0, 0.13, { enemy: true, flip: true })}</g>
     <rect width="1600" height="900" fill="url(#m-edge)" pointer-events="none"/>
   `);
 }
 
-// ---------- Lola the parrot ----------
-export function parrot() {
+// ---------- Parrots: Lola (default) and Kokica (blue, no hat) ----------
+const LOLA = { body: '#e63b2e', belly: '#f26b4f', wing: '#2f9e44', stripe: '#2f7bd6', hat: true };
+export const KOKICA = { body: '#2f7bd6', belly: '#6fb3f2', wing: '#f2c230', stripe: '#2f9e44', hat: false };
+
+export function parrot(c = LOLA) {
   return svg('0 0 220 280', `
     <rect x="10" y="236" width="200" height="16" rx="8" fill="#8a5a2b" stroke="${INK}" stroke-width="4"/>
     <path d="M92 200 L70 275 L95 268 L110 205 Z" fill="#2f7bd6" stroke="${INK}" stroke-width="3"/>
     <path d="M110 205 L105 280 L128 270 L128 205 Z" fill="#f2c230" stroke="${INK}" stroke-width="3"/>
-    <ellipse cx="112" cy="160" rx="56" ry="78" fill="#e63b2e" stroke="${INK}" stroke-width="4"/>
-    <ellipse cx="126" cy="175" rx="30" ry="52" fill="#f26b4f"/>
-    <path d="M70 130 Q40 190 80 235 Q105 215 108 160 Q100 125 70 130 Z" fill="#2f9e44" stroke="${INK}" stroke-width="4"/>
-    <path d="M78 180 Q85 210 92 222 M74 160 Q84 190 98 205" stroke="#2f7bd6" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <circle cx="118" cy="78" r="48" fill="#e63b2e" stroke="${INK}" stroke-width="4"/>
+    <ellipse cx="112" cy="160" rx="56" ry="78" fill="${c.body}" stroke="${INK}" stroke-width="4"/>
+    <ellipse cx="126" cy="175" rx="30" ry="52" fill="${c.belly}"/>
+    <path class="wing" d="M70 130 Q40 190 80 235 Q105 215 108 160 Q100 125 70 130 Z" fill="${c.wing}" stroke="${INK}" stroke-width="4"/>
+    <path d="M78 180 Q85 210 92 222 M74 160 Q84 190 98 205" stroke="${c.stripe}" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <circle cx="118" cy="78" r="48" fill="${c.body}" stroke="${INK}" stroke-width="4"/>
     <ellipse cx="136" cy="72" rx="20" ry="18" fill="#fff" stroke="${INK}" stroke-width="3"/>
     <circle cx="140" cy="72" r="8" fill="#1f1f24"/><circle cx="143" cy="69" r="3" fill="#fff"/>
     <path d="M152 82 Q190 78 186 112 Q178 100 158 104 Z" fill="#f2deb0" stroke="${INK}" stroke-width="4"/>
     <path d="M156 104 Q170 112 160 120 Q150 116 152 104 Z" fill="#3a3a3a"/>
-    <path d="M70 44 Q118 4 166 44 Q150 34 118 36 Q86 34 70 44 Z" fill="#1f1f24" stroke="${INK}" stroke-width="3"/>
+    ${c.hat ? `<path d="M70 44 Q118 4 166 44 Q150 34 118 36 Q86 34 70 44 Z" fill="#1f1f24" stroke="${INK}" stroke-width="3"/>
     <path d="M78 46 Q118 20 158 46 Q118 56 78 46 Z" fill="#1f1f24"/>
-    <circle cx="118" cy="33" r="7" fill="#fff"/>
+    <circle cx="118" cy="33" r="7" fill="#fff"/>` : `<path d="M100 32 q8 -26 22 -4 q10 -24 20 2" fill="${c.wing}" stroke="${INK}" stroke-width="3"/>`}
     <path d="M96 232 v12 M106 232 v12 M124 232 v12 M134 232 v12" stroke="#f08a24" stroke-width="7" stroke-linecap="round"/>
   `, 'class="parrot-svg"');
 }
@@ -286,3 +302,95 @@ export const CARGO_COUNT = CARGO.length;
 export function cargoIcon(i) {
   return svg('0 0 64 64', CARGO[i % CARGO.length]);
 }
+
+// ---------- Otok papiga: jungle with a ravine ----------
+export function jungleScene() {
+  const leaf = (x, y, r, s, c = '#2f8f3e') => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})"
+    d="M0 0 C60 -40 160 -40 220 0 C160 40 60 40 0 0 Z M10 0 H210" fill="${c}" stroke="#1d5f2a" stroke-width="5"/>`;
+  return scene(`
+    <defs>
+      <linearGradient id="j-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8fd8f5"/><stop offset="1" stop-color="#e6f7d9"/>
+      </linearGradient>
+      <linearGradient id="j-gap" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2d4a35"/><stop offset="1" stop-color="#0e1a12"/>
+      </linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#j-sky)"/>
+    <path d="M700 330 L980 90 L1030 110 L1300 330 Z" fill="#6f8f6a"/>
+    <path d="M960 100 q20 -40 50 -20 q30 -30 50 0" fill="none" stroke="#c9c9c9" stroke-width="14" stroke-linecap="round" opacity=".8"/>
+    ${cloud(300, 120, 0.7)}${cloud(1250, 160, 0.6)}
+    <path d="M0 330 Q200 250 420 320 Q640 240 900 320 Q1200 250 1600 320 V900 H0 Z" fill="#3f8f4a"/>
+    ${palm(860, 330, 0.7)}${palm(1180, 320, 0.8)}${palm(1450, 330, 0.6)}
+    <rect x="190" y="300" width="380" height="600" fill="url(#j-gap)"/>
+    <path d="M0 300 H200 L215 380 L190 470 L210 600 L185 900 H0 Z" fill="#9a6b3f" stroke="#5b3a1d" stroke-width="6"/>
+    <path d="M560 300 H760 V900 H570 L590 720 L555 560 L580 420 Z" fill="#9a6b3f" stroke="#5b3a1d" stroke-width="6"/>
+    <path d="M0 300 H200 M560 300 H760" stroke="#5fae4f" stroke-width="16"/>
+    <path d="M60 300 q30 160 0 600" stroke="#bfe6ff" stroke-width="40" opacity=".8"/>
+    <path d="M60 300 q30 160 0 600" stroke="#fff" stroke-width="10" opacity=".7" stroke-dasharray="20 30"/>
+    <rect x="186" y="230" width="14" height="80" fill="#5b3a1d"/><rect x="560" y="230" width="14" height="80" fill="#5b3a1d"/>
+    <circle cx="1080" cy="230" r="13" fill="#e63b2e"/><circle cx="1320" cy="215" r="12" fill="#2f7bd6"/><circle cx="1500" cy="240" r="11" fill="#f2c230"/>
+    ${leaf(-40, 860, -30, 1.3)}${leaf(1500, 880, -150, 1.2, '#3a9f48')}${leaf(1380, 900, -110, 1, '#2f8f3e')}
+  `);
+}
+
+// Rope bridge over the ravine with `done` planks laid; `fresh` drops in.
+export const BRIDGE_PLANKS = 8;
+export function bridge(done, fresh = -1) {
+  const x0 = 200;
+  const x1 = 560;
+  const y = 290;
+  const sag = 40;
+  const at = t => [x0 + (x1 - x0) * t, y + 4 * sag * t * (1 - t)];
+  let planks = '';
+  for (let i = 0; i < BRIDGE_PLANKS; i++) {
+    const [px, py] = at((i + 0.5) / BRIDGE_PLANKS);
+    const laid = i < done;
+    planks += `<rect class="plank${laid ? '' : ' empty'}${i === fresh ? ' fresh' : ''}" x="${px - 18}" y="${py - 6}" width="36" height="18" rx="3"
+      fill="${laid ? '#b07a42' : 'none'}" stroke="${laid ? '#5b3a1d' : 'rgba(255,255,255,.45)'}" stroke-width="4"
+      ${laid ? '' : 'stroke-dasharray="6 6"'}/>`;
+  }
+  const rope = dy => `<path d="M${x0} ${y + dy} Q${(x0 + x1) / 2} ${y + 2 * sag + dy} ${x1} ${y + dy}" fill="none" stroke="#d8b27a" stroke-width="5"/>`;
+  return scene(`${rope(-40)}${rope(0)}${planks}`);
+}
+
+export function plankIcon() {
+  return svg('0 0 64 64', `<rect x="6" y="22" width="52" height="20" rx="4" fill="#b07a42" stroke="${INK}" stroke-width="3"/>
+    <path d="M14 30 H50 M20 36 H44" stroke="#7a4a24" stroke-width="2"/>`);
+}
+
+// ---------- Kapetan Krivonos ----------
+export function captain() {
+  return svg('0 0 200 220', `
+    <path d="M40 220 Q40 150 100 150 Q160 150 160 220 Z" fill="#7a1f1f" stroke="${INK}" stroke-width="4"/>
+    <circle cx="100" cy="100" r="58" fill="#e8b48a" stroke="${INK}" stroke-width="4"/>
+    <path d="M50 120 Q100 210 150 120 Q140 160 100 165 Q60 160 50 120 Z" fill="#3a2a1a"/>
+    <path d="M38 80 Q100 20 162 80 L158 92 Q100 60 42 92 Z" fill="#c0392b" stroke="${INK}" stroke-width="4"/>
+    <circle cx="150" cy="92" r="9" fill="#c0392b" stroke="${INK}" stroke-width="3"/>
+    <path d="M60 92 L140 116" stroke="#1f1f24" stroke-width="5"/>
+    <ellipse cx="78" cy="104" rx="14" ry="12" fill="#1f1f24"/>
+    <circle cx="122" cy="104" r="9" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="124" cy="104" r="4" fill="#1f1f24"/>
+    <path d="M100 108 Q122 122 104 134 Q96 128 102 120" fill="#d99a70" stroke="${INK}" stroke-width="3"/>
+    <path d="M78 142 Q100 132 122 142" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+    <rect x="96" y="140" width="9" height="9" fill="#f2c230"/>
+  `, 'class="captain-svg"');
+}
+
+// Sea battle: player ship left, Krivonos right; ids are animated by the encounter screen.
+export function battleScene() {
+  return svg('0 0 1000 222', `
+    <defs><linearGradient id="b-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ba3cf"/><stop offset="1" stop-color="#1c6f96"/></linearGradient></defs>
+    <rect width="1000" height="222" fill="#bfe8ff"/>
+    ${cloud(120, 45, 0.5)}${cloud(470, 30, 0.4)}
+    <rect y="160" width="1000" height="62" fill="url(#b-sea)"/>
+    ${waves(175, '#fff', 0.4, 110, 7)}
+    <g id="b-player">${ship(230, 195, 0.28)}</g>
+    <g id="b-pirate">${ship(780, 195, 0.28, { enemy: true, flip: true })}</g>
+    <circle id="b-ball" cx="-50" cy="-50" r="9" fill="#1f1f24"/>
+    <text id="b-boom" x="-200" y="-200" font-family="Georgia, serif" font-size="44" font-weight="bold" fill="#e0561b"
+      stroke="#fff3b0" stroke-width="6" paint-order="stroke" text-anchor="middle">BUM!</text>
+    ${waves(212, '#fff', 0.35, 140, 7, 40)}
+  `, 'class="battle-svg" preserveAspectRatio="xMidYMid slice"');
+}
+

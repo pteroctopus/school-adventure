@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SKILLS, analyze, makeTask, columnHint, borrowHint, borrowPlan, columnStep, fullSolution, mentalHint } from '../js/subjects/subtraction.js';
+import {
+  SKILLS, analyze, makeTask, columnHint, borrowHint, borrowPlan, columnStep, fullSolution, mentalHint, parrotClaim, taskFromNumbers,
+} from '../js/subjects/subtraction.js';
+import { analyzeAdd, addStep, addHint } from '../js/subjects/addition.js';
 import { newProgress, recordResult, pickSkill, UNLOCK_STREAK } from '../js/progress.js';
 import { fmt, plural } from '../js/util.js';
 
@@ -103,4 +106,32 @@ test('column steps use the decomposed top digit', () => {
   assert.equal(columnStep(cols[2]), '3 je sada 2 jer smo od njega posudili; ostaje 2');
   const zero = analyze(400, 123).cols[1];
   assert.ok(columnStep(zero).endsWith('9 − 2 = 7'));
+});
+
+test('Kokica: a wrong claim differs from the answer and keeps its length', () => {
+  for (const id of ['posudba', 'vise', 'nule', 'milijun', 'bez']) {
+    for (let i = 0; i < RUNS; i++) {
+      const t = makeTask(id);
+      const { claim, right } = parrotClaim(t);
+      if (right) assert.equal(claim, t.answer);
+      else {
+        assert.notEqual(claim, t.answer, `${id}: ${t.a} - ${t.b}`);
+        assert.equal(String(claim).length, String(t.answer).length, `${id}: ${t.a} - ${t.b} claim ${claim}`);
+      }
+    }
+  }
+});
+
+test('addition used for checking: columns and carries', () => {
+  const cols = analyzeAdd(177238, 116983);
+  assert.equal(Number(cols.slice().reverse().map(c => c.digit).join('')), 294221);
+  assert.deepEqual(cols.map(c => c.carryOut), [1, 1, 1, 1, 0, 0]);
+  assert.ok(addStep(cols[1]).includes('3 + 8 + 1 = 12'));
+  assert.ok(addHint(177238, 116983, 0, 2).includes('8 + 3 = 11'));
+});
+
+test('taskFromNumbers builds a tribute task', () => {
+  const t = taskFromNumbers(494500, 74800, 'Danak');
+  assert.equal(t.answer, 419700);
+  assert.equal(t.skill.name, 'Danak');
 });

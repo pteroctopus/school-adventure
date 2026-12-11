@@ -42,3 +42,7 @@ export function escapeHtml(s) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[c]);
 }
+
+export function roundTo(n, step) {
+  return Math.round(n / step) * step;
+}

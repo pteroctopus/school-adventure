@@ -123,6 +123,41 @@ const GENERATORS = {
   },
 };
 
+// A task from given numbers (pirate tribute, shop). Not part of the skill ladder.
+export function taskFromNumbers(a, b, name = 'Račun') {
+  return { skill: { id: 'custom', name, mode: 'column' }, mode: 'column', a, b, answer: a - b, analysis: analyze(a, b) };
+}
+
+// What Kokica the parrot claims the result is. About 30 % of the time she is
+// right; otherwise she makes a typical pupil mistake: forgets the borrowed 1,
+// subtracts the smaller digit from the bigger one, or slips by one.
+export function parrotClaim(task) {
+  const L = String(task.answer).length;
+  if (Math.random() < 0.3) return { claim: task.answer, right: true };
+  const cols = task.analysis.cols.filter(c => c.p < L);
+  const d = cols.map(c => c.digit);
+  const lent = cols.filter(c => c.borrowIn);
+  const borrowed = cols.filter(c => c.borrowOut);
+  const r = Math.random();
+  if (lent.length && r < 0.45) {
+    const c = pick(lent);
+    d[c.p] = (c.digit + 1) % 10;
+  } else if (borrowed.length && r < 0.85) {
+    const c = pick(borrowed);
+    d[c.p] = Math.abs(c.top - c.bottom);
+    if (c.p + 1 < L) d[c.p + 1] = (d[c.p + 1] + 1) % 10;
+  } else {
+    const p = randInt(0, L - 1);
+    d[p] = (d[p] + pick([1, 9])) % 10;
+  }
+  let str = d.slice().reverse().join('');
+  if (str[0] === '0' || Number(str) === task.answer) {
+    const units = (task.analysis.cols[0].digit + 1) % 10;
+    str = String(task.answer).slice(0, -1) + units;
+  }
+  return { claim: Number(str), right: false };
+}
+
 export function makeTask(skillId) {
   const skill = SKILLS.find(s => s.id === skillId);
   const { a, b, unit } = GENERATORS[skillId]();

@@ -3,10 +3,14 @@
 import { SKILLS } from './subjects/subtraction.js';
 
 export const UNLOCK_STREAK = 3;
+// Side skills tracked on their own: set-up of word problems, finding Kokica's
+// mistakes, checking by addition. They do not unlock ladder skills.
+export const EXTRAS = ['setup', 'papiga', 'provjera'];
 const NEWEST_SHARE = 0.55;
 
 export function newProgress() {
-  return { level: 0, skills: Object.fromEntries(SKILLS.map(s => [s.id, emptyStats()])), setup: emptyStats() };
+  return { level: 0, skills: Object.fromEntries(SKILLS.map(s => [s.id, emptyStats()])),
+    setup: emptyStats(), papiga: emptyStats(), provjera: emptyStats() };
 }
 
 function emptyStats() {
@@ -18,7 +22,7 @@ export function normalizeProgress(prog) {
   if (!prog || typeof prog !== 'object') return newProgress();
   prog.skills ??= {};
   for (const s of SKILLS) prog.skills[s.id] ??= emptyStats();
-  prog.setup ??= emptyStats();
+  for (const key of EXTRAS) prog[key] ??= emptyStats();
   prog.level = Math.min(Math.max(0, prog.level | 0), SKILLS.length - 1);
   return prog;
 }
@@ -59,11 +63,9 @@ export function recordResult(prog, skillId, firstTry) {
   return null;
 }
 
-// Setting up a word problem (which number is subtracted from which) is
-// tracked on its own; it does not unlock skills.
-export function recordSetup(prog, firstTry) {
-  prog.setup.seen++;
-  if (firstTry) prog.setup.first++;
+export function recordExtra(prog, key, firstTry) {
+  prog[key].seen++;
+  if (firstTry) prog[key].first++;
 }
 
 // Borrowing must be written down until the skill is mastered (a newer one unlocked).

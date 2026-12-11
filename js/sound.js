@@ -6,6 +6,8 @@ const SOUNDS = {
   wrong: [[240, 0.16, 'triangle'], [180, 0.24, 'triangle']],
   unlock: [[784, 0.1], [988, 0.1], [1175, 0.28]],
   win: [[523, 0.15], [659, 0.15], [784, 0.15], [1047, 0.4]],
+  alarm: [[880, 0.12, 'square'], [660, 0.12, 'square'], [880, 0.12, 'square'], [660, 0.2, 'square']],
+  boom: [[110, 0.08, 'sawtooth'], [70, 0.3, 'sawtooth']],
 };
 
 let ctx = null;

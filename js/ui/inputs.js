@@ -5,6 +5,7 @@
 
 import { fmt } from '../util.js';
 import { borrowPlan } from '../subjects/subtraction.js';
+import { analyzeAdd } from '../subjects/addition.js';
 
 const isDigit = key => /^[0-9]$/.test(key);
 
@@ -18,7 +19,7 @@ function noFocus(elements) {
 // (decomposition method); that digit is then crossed out and its right
 // neighbour gets a small 1 in front.
 export class ColumnInput {
-  constructor(root, task, { requireBorrow = false } = {}) {
+  constructor(root, task, { requireBorrow = false, prefill = null } = {}) {
     this.root = root;
     this.task = task;
     this.W = String(task.a).length;
@@ -27,6 +28,10 @@ export class ColumnInput {
     this.plan = borrowPlan(task);
     this.requireBorrow = requireBorrow && Object.keys(this.plan).length > 0;
     this.vals = Array(this.W).fill('');
+    if (prefill !== null) {
+      const str = String(prefill);
+      this.vals = this.vals.map((_, p) => str[str.length - 1 - p] ?? '');
+    }
     this.marks = Array(this.W).fill('');
     this.wrong = new Set();
     this.wrongMarks = new Set();
@@ -217,6 +222,141 @@ export class ColumnInput {
     this.wrong.clear();
     this.wrongMarks.clear();
     this.askMarks.clear();
+    this.revealed = true;
+    this.lock();
+  }
+
+  lock() {
+    this.locked = true;
+    this.update();
+  }
+}
+
+// Column addition (checking a subtraction). Carry boxes above are a free
+// scratch aid: typed like borrow marks but not checked.
+export class AdditionInput {
+  constructor(root, a, b) {
+    this.a = a;
+    this.b = b;
+    this.sum = a + b;
+    this.W = String(this.sum).length;
+    this.cols = analyzeAdd(a, b);
+    this.vals = Array(this.W).fill('');
+    this.carry = Array(this.W).fill('');
+    this.wrong = new Set();
+    this.cursor = { row: 'result', p: 0 };
+    this.origin = 0;
+    this.locked = false;
+    this.revealed = false;
+    const digitAt = (n, p) => { const s = String(n); return s[s.length - 1 - p] ?? ''; };
+    const row = (cls, cell) => {
+      let html = `<div class="row ${cls}"><span class="cell sign">${cls === 'bottom' ? '+' : ''}</span>`;
+      for (let p = this.W - 1; p >= 0; p--) html += cell(p, p % 3 === 0 && p > 0 ? ' g' : '');
+      return html + '</div>';
+    };
+    root.innerHTML = `
+      <div class="columns addition">
+        ${row('borrow', (p, g) => (p === 0 ? `<span class="cell${g}"></span>`
+          : `<button class="cell mark carry${g}" data-p="${p}" tabindex="-1" title="Prijenos"></button>`))}
+        ${row('top', (p, g) => `<span class="cell digit${g}">${digitAt(a, p)}</span>`)}
+        ${row('bottom', (p, g) => `<span class="cell digit${g}">${digitAt(b, p)}</span>`)}
+        <div class="rule"></div>
+        ${row('result', (p, g) => `<button class="cell answer${g}" data-p="${p}" tabindex="-1"></button>`)}
+      </div>`;
+    this.answerCells = [...root.querySelectorAll('.answer')];
+    this.markCells = [...root.querySelectorAll('.mark')];
+    noFocus([...this.answerCells, ...this.markCells]);
+    this.answerCells.forEach(el => el.addEventListener('click', () => {
+      if (this.locked) return;
+      this.cursor = { row: 'result', p: Number(el.dataset.p) };
+      this.update();
+    }));
+    this.markCells.forEach(el => el.addEventListener('click', () => {
+      if (this.locked) return;
+      const p = Number(el.dataset.p);
+      this.cursor = { row: 'borrow', p };
+      this.origin = p - 1;
+      this.update();
+    }));
+    this.update();
+  }
+
+  update() {
+    const at = (r, p) => !this.locked && this.cursor.row === r && this.cursor.p === p;
+    for (const el of this.answerCells) {
+      const p = Number(el.dataset.p);
+      el.textContent = this.vals[p];
+      el.classList.toggle('active', at('result', p));
+      el.classList.toggle('wrong', this.wrong.has(p));
+      el.classList.toggle('revealed', this.revealed);
+    }
+    for (const el of this.markCells) {
+      const p = Number(el.dataset.p);
+      el.textContent = this.carry[p];
+      el.classList.toggle('filled', this.carry[p] !== '');
+      el.classList.toggle('active', at('borrow', p));
+    }
+  }
+
+  handleKey(e) {
+    if (this.locked) return false;
+    const { row, p } = this.cursor;
+    if (isDigit(e.key)) {
+      if (row === 'borrow') {
+        this.carry[p] = e.key;
+        this.cursor = { row: 'result', p: Math.max(0, this.origin) };
+      } else {
+        this.vals[p] = e.key;
+        this.wrong.delete(p);
+        if (p < this.W - 1) this.cursor = { row, p: p + 1 };
+      }
+    } else if (e.key === 'Backspace' || e.key === 'Delete') {
+      if (row === 'borrow') {
+        this.carry[p] = '';
+      } else {
+        let q = p;
+        if (e.key === 'Backspace' && this.vals[q] === '' && q > 0) q--;
+        this.vals[q] = '';
+        this.wrong.delete(q);
+        this.cursor = { row, p: q };
+      }
+    } else if (e.key === 'ArrowUp') {
+      if (row === 'result' && p + 1 < this.W) {
+        this.origin = p;
+        this.cursor = { row: 'borrow', p: p + 1 };
+      }
+    } else if (e.key === 'ArrowDown') {
+      if (row === 'borrow') this.cursor = { row: 'result', p: Math.max(0, this.origin) };
+    } else if (e.key === 'ArrowLeft') {
+      this.cursor = { row, p: Math.min(this.W - 1, p + 1) };
+    } else if (e.key === 'ArrowRight') {
+      this.cursor = { row, p: Math.max(row === 'borrow' ? 1 : 0, p - 1) };
+    } else {
+      return false;
+    }
+    this.update();
+    return true;
+  }
+
+  check() {
+    const ans = String(this.sum);
+    if (this.vals.some(v => v === '')) return { status: 'incomplete', reason: 'empty' };
+    const wrong = [];
+    for (let p = 0; p < this.W; p++) if (this.vals[p] !== ans[ans.length - 1 - p]) wrong.push(p);
+    return wrong.length ? { status: 'wrong', wrong, focus: { kind: 'result', p: Math.min(...wrong) } } : { status: 'ok' };
+  }
+
+  markWrong(result) {
+    this.wrong = new Set(result.wrong);
+    this.cursor = { row: 'result', p: result.focus.p };
+    this.update();
+  }
+
+  reveal() {
+    const ans = String(this.sum);
+    this.vals = this.vals.map((_, p) => ans[ans.length - 1 - p]);
+    this.carry = this.carry.map((_, p) => (p > 0 && this.cols[p].carryIn ? '1' : ''));
+    this.wrong.clear();
     this.revealed = true;
     this.lock();
   }

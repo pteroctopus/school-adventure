@@ -105,7 +105,7 @@ button { font: inherit; cursor: pointer; }
 }
 .hud-group { display: flex; align-items: center; gap: 1.2cqw; }
 .captain, .loc-name { font-weight: 700; font-size: 3cqh; font-family: Georgia, serif; }
-.coins { display: flex; align-items: center; gap: 0.6cqw; font-weight: 700; font-size: 3cqh; }
+.coins { display: flex; align-items: center; gap: 0.6cqw; font-weight: 700; font-size: 3cqh; margin-right: 0.6cqw; font-variant-numeric: tabular-nums; }
 .coin-svg { width: 4cqh; height: 4cqh; }
 
 .cargo { display: flex; gap: 0.6cqw; }
@@ -294,3 +294,63 @@ button { font: inherit; cursor: pointer; }
 .parents-panel th { color: #6b4423; }
 .parents-panel td.ex { white-space: nowrap; color: #6b4423; }
 .parents-panel tr.dim td { color: #a8957a; }
+
+/* ---------- Scene dynamics ---------- */
+.layer { pointer-events: none; }
+.plank.fresh { transform-box: fill-box; transform-origin: center; animation: drop 0.6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes drop { from { transform: translateY(-120px) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.flyer { position: absolute; z-index: 20; pointer-events: none; }
+.flyer svg { width: 100%; height: 100%; }
+
+.float-text {
+  position: absolute; z-index: 21;
+  transform: translateX(-50%);
+  font-weight: 800; font-size: 4cqh;
+  color: #b8860b;
+  text-shadow: 0 0.3cqh 0 #fff3b0;
+  pointer-events: none;
+  animation: rise 1.4s ease-out forwards;
+}
+@keyframes rise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -12cqh; } }
+
+.coins.bump { animation: bump 0.45s ease-out; }
+@keyframes bump { 40% { transform: scale(1.35); } }
+
+.parrot.happy { animation: hop 0.7s ease-out; }
+.parrot.sad { animation: headshake 0.6s ease-in-out; }
+@keyframes hop { 30% { transform: translateY(-4cqh) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } }
+@keyframes headshake { 20%, 60% { transform: rotate(-6deg); } 40%, 80% { transform: rotate(6deg); } }
+
+.board.golden { border-color: #e0a800; box-shadow: 0 0 0 0.6cqh rgba(242, 194, 48, 0.55), 0 1.2cqh 3cqh rgba(0, 0, 0, 0.35); }
+.bubble .gold-note { color: #b8860b; font-weight: 800; }
+.streak { color: #c8562c; font-weight: 800; font-size: 2.2cqh; }
+.kokica { position: absolute; left: 1.6cqw; top: 8cqh; width: 8cqw; }
+.kokica svg { width: 100%; height: auto; }
+.end-panel .unlock, .bubble .unlock { color: #1d7a3a; }
+
+/* ---------- Pirate encounter ---------- */
+.enc-panel { width: 76cqw; overflow: hidden; padding: 0; }
+.enc-scene { height: 30cqh; border-bottom: 0.5cqh solid #8a6a3a; }
+.battle-svg { width: 100%; height: 100%; display: block; }
+.battle-svg #b-player, .battle-svg #b-pirate { transform-box: fill-box; transform-origin: center; }
+.battle-svg g.hit { animation: shake 0.5s ease-in-out; }
+.battle-svg g.flee { transition: transform 1s ease-in, opacity 1s; transform: translateX(60%); opacity: 0; }
+@keyframes shake { 20%, 60% { transform: translateX(-2%) rotate(-3deg); } 40%, 80% { transform: translateX(2%) rotate(3deg); } }
+.enc-body { padding: 2cqh 2.6cqw 2.4cqh; min-height: 40cqh; display: flex; flex-direction: column; align-items: center; }
+.enc-talk { display: flex; gap: 2cqw; align-items: center; }
+.enc-captain { width: 13cqw; flex: none; }
+.captain-svg { width: 100%; height: auto; display: block; }
+.enc-speech p { font-size: 3cqh; margin: 0 0 1cqh; }
+.enc-q { font-size: 2.8cqh; margin: 0 0 1cqh; text-align: center; }
+.enc-work { display: grid; place-items: center; min-height: 20cqh; }
+.enc-work .cell { height: 6.6cqh; font-size: 5cqh; }
+.enc-work .row.borrow .cell { height: 4cqh; font-size: 3cqh; }
+.enc-hint { min-height: 3cqh; font-size: 2.4cqh; color: #1d5f8a; margin: 0.6cqh 0; text-align: center; }
+.enc-hint .steps { text-align: left; display: inline-block; margin: 0; }
+.enc-foot { display: flex; gap: 2cqw; align-items: center; }
+.hp-row { width: 100%; display: flex; justify-content: space-between; font-weight: 700; font-size: 2.8cqh; }
+.hp { color: #c0392b; letter-spacing: 0.2em; }
+.timer { width: 100%; height: 1.6cqh; background: #e7cf98; border-radius: 1cqh; margin: 1cqh 0; overflow: hidden; }
+.timer-bar { height: 100%; width: 100%; background: #2f9e44; }
+.timer-bar.low { background: #c0392b; }
