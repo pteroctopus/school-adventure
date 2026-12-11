@@ -48,11 +48,20 @@ function skullFlag(x, y, s = 1) {
   </g>`;
 }
 
+// Sail colours the player can buy in the shop.
+export const SAILS = {
+  bijela: { main: '#fdf6e3', second: '#f4ead0', edge: '#bfae84' },
+  crvena: { main: '#e0553f', second: '#c9452f', edge: '#8b2a1c' },
+  plava: { main: '#4f8fe0', second: '#3d79c8', edge: '#1f4f8a' },
+  zlatna: { main: '#f6d04d', second: '#e8b92c', edge: '#a87e12' },
+};
+
 // The player's ship; { enemy: true } gives Krivonos' ship with dark sails.
-export function ship(x, y, s = 1, { enemy = false, flip = false } = {}) {
-  const sail = enemy ? '#3b3b46' : '#fdf6e3';
-  const sail2 = enemy ? '#2e2e38' : '#f4ead0';
-  const sailEdge = enemy ? '#15151a' : '#bfae84';
+export function ship(x, y, s = 1, { enemy = false, flip = false, sails = 'bijela' } = {}) {
+  const own = SAILS[sails] ?? SAILS.bijela;
+  const sail = enemy ? '#3b3b46' : own.main;
+  const sail2 = enemy ? '#2e2e38' : own.second;
+  const sailEdge = enemy ? '#15151a' : own.edge;
   const hull = enemy ? '#4a2a2a' : '#8b5a2b';
   return `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">
     <rect x="-8" y="-430" width="16" height="420" fill="#5b3a1d"/>
@@ -76,7 +85,7 @@ export function ship(x, y, s = 1, { enemy = false, flip = false } = {}) {
 }
 
 // ---------- Title screen: sunset sea with the ship ----------
-export function titleScene() {
+export function titleScene(sails) {
   return scene(`
     <defs>
       <linearGradient id="t-sky" x1="0" y1="0" x2="0" y2="1">
@@ -95,7 +104,7 @@ export function titleScene() {
     <rect y="550" width="1600" height="350" fill="url(#t-sea)"/>
     <rect y="550" width="1600" height="10" fill="#fff" opacity=".25"/>
     ${waves(600, '#fff', 0.35, 140, 10)}
-    ${ship(1060, 700, 0.85)}
+    ${ship(1060, 700, 0.85, { sails })}
     ${waves(735, '#fff', 0.55, 120, 14, 40)}
     ${waves(810, '#fff', 0.4, 160, 16)}
     ${waves(870, '#fff', 0.3, 120, 12, 70)}
@@ -205,7 +214,7 @@ const LOC_ART = {
 export const DOCKS = { luka: [525, 668], papige: [578, 468] };
 export const ROUTES = { 'luka-papige': 'M525 668 C610 620 560 530 578 468' };
 
-export function mapScene(locations, at) {
+export function mapScene(locations, at, sails) {
   const [sx, sy] = DOCKS[at] ?? DOCKS.luka;
   const route = `${ROUTES['luka-papige']} M840 430 C880 480 890 510 900 550 M1110 560 C1200 470 1250 420 1280 380`;
   const locs = locations.map(l => `
@@ -233,7 +242,7 @@ export function mapScene(locations, at) {
     </g>
     ${locs}
     ${Object.entries(ROUTES).map(([k, d]) => `<path id="route-${k}" d="${d}" fill="none" stroke="none"/>`).join('')}
-    <g id="map-ship" transform="translate(${sx} ${sy})" pointer-events="none"><g class="map-ship-inner">${ship(0, 0, 0.13)}</g></g>
+    <g id="map-ship" transform="translate(${sx} ${sy})" pointer-events="none"><g class="map-ship-inner">${ship(0, 0, 0.13, { sails })}</g></g>
     <g id="map-pirate" transform="translate(-400 -400)" pointer-events="none">${ship(0, 0, 0.13, { enemy: true, flip: true })}</g>
     <rect width="1600" height="900" fill="url(#m-edge)" pointer-events="none"/>
   `);
@@ -377,7 +386,7 @@ export function captain() {
 }
 
 // Sea battle: player ship left, Krivonos right; ids are animated by the encounter screen.
-export function battleScene() {
+export function battleScene(sails) {
   return svg('0 0 1000 222', `
     <defs><linearGradient id="b-sea" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#3ba3cf"/><stop offset="1" stop-color="#1c6f96"/></linearGradient></defs>
@@ -385,7 +394,7 @@ export function battleScene() {
     ${cloud(120, 45, 0.5)}${cloud(470, 30, 0.4)}
     <rect y="160" width="1000" height="62" fill="url(#b-sea)"/>
     ${waves(175, '#fff', 0.4, 110, 7)}
-    <g id="b-player">${ship(230, 195, 0.28)}</g>
+    <g id="b-player">${ship(230, 195, 0.28, { sails })}</g>
     <g id="b-pirate">${ship(780, 195, 0.28, { enemy: true, flip: true })}</g>
     <circle id="b-ball" cx="-50" cy="-50" r="9" fill="#1f1f24"/>
     <text id="b-boom" x="-200" y="-200" font-family="Georgia, serif" font-size="44" font-weight="bold" fill="#e0561b"
@@ -394,3 +403,25 @@ export function battleScene() {
   `, 'class="battle-svg" preserveAspectRatio="xMidYMid slice"');
 }
 
+
+// ---------- Shop item icons ----------
+const SHOP_ICONS = {
+  oklop: `<path d="M32 6 L54 14 V30 C54 44 44 54 32 58 C20 54 10 44 10 30 V14 Z" fill="#9aa7b4" stroke="${INK}" stroke-width="3"/>
+    <path d="M32 12 L48 18 V30 C48 40 41 48 32 51 Z" fill="#c8d2dc"/>
+    ${[[18, 20], [46, 20], [18, 36], [46, 36]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${INK}"/>`).join('')}`,
+  topovi: `<rect x="8" y="24" width="40" height="16" rx="7" fill="#3a3a44" stroke="${INK}" stroke-width="3" transform="rotate(-15 28 32)"/>
+    <circle cx="50" cy="25" r="5" fill="#1f1f24"/><circle cx="22" cy="46" r="10" fill="#8b5a2b" stroke="${INK}" stroke-width="3"/>
+    <circle cx="22" cy="46" r="3" fill="${INK}"/>`,
+  talisman: `<path d="M32 4 V16" stroke="#b8860b" stroke-width="3"/><path d="M20 6 Q32 20 44 6" fill="none" stroke="#b8860b" stroke-width="3"/>
+    <circle cx="32" cy="38" r="18" fill="#f2c230" stroke="#8a6212" stroke-width="3"/>
+    <path d="M32 26 L36 34 L45 35 L38 41 L40 50 L32 45 L24 50 L26 41 L19 35 L28 34 Z" fill="#2f9e44" stroke="#1d6b2d" stroke-width="2"/>`,
+};
+
+export function shopIcon(id) {
+  if (SHOP_ICONS[id]) return svg('0 0 64 64', SHOP_ICONS[id]);
+  const c = SAILS[id] ?? SAILS.bijela;
+  return svg('0 0 64 64', `<path d="M24 6 V58" stroke="#5b3a1d" stroke-width="4"/>
+    <path d="M27 10 Q52 26 27 46 Z" fill="${c.main}" stroke="${c.edge}" stroke-width="3"/>
+    <path d="M21 10 Q6 26 21 40 Z" fill="${c.second}" stroke="${c.edge}" stroke-width="3"/>
+    <path d="M10 58 H44" stroke="#5b3a1d" stroke-width="5"/>`);
+}

@@ -12,6 +12,7 @@ import { showTitle } from './title.js';
 import { showParents } from './parents.js';
 import { startVoyage } from './voyage.js';
 import { startEncounter } from './encounter.js';
+import { showShop } from './shop.js';
 
 const LOCATIONS = [
   { id: 'luka', name: PORT.name, x: 270, y: 680, labelX: 270, labelY: 515 },
@@ -49,13 +50,14 @@ export function showMap(message) {
   const locs = LOCATIONS.map(l => ({ ...l, open: isUnlocked(l.id) }));
   stage.innerHTML = `
     <div class="screen map-screen">
-      <div class="bg">${art.mapScene(locs, s.at)}</div>
+      <div class="bg">${art.mapScene(locs, s.at, s.sails)}</div>
       <header class="hud">
         <div class="hud-group">
           <button class="btn small secondary" id="home">Izbornik</button>
           <span class="captain">Kapetan ${escapeHtml(s.name)}</span>
         </div>
-        <div class="hud-group">${coinsHtml()}${muteHtml()}
+        <div class="hud-group">${coinsHtml()}
+          <button class="btn small" id="shop">Trgovina</button>${muteHtml()}
           <button class="btn small secondary" id="parents">Za roditelje</button>
         </div>
       </header>
@@ -63,6 +65,11 @@ export function showMap(message) {
     </div>`;
   document.getElementById('home').onclick = () => { if (!sailing) showTitle(); };
   document.getElementById('parents').onclick = () => { if (!sailing) showParents(); };
+  document.getElementById('shop').onclick = () => {
+    if (sailing) return;
+    if (s.at === 'luka') showShop();
+    else say('Trgovina je u <b>Luci Sidrište</b>. Doplovi u luku pa možeš kupovati.');
+  };
   bindMute();
   stage.querySelectorAll('.loc').forEach(g => g.addEventListener('click', () => {
     if (sailing) return;

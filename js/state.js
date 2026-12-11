@@ -35,6 +35,8 @@ function loadSave() {
       s.at ??= 'luka';
       s.done ??= { luka: s.voyages };
       s.trips ??= 0;
+      s.owned ??= {};
+      s.sails ??= 'bijela';
       sound.setMuted(!!s.muted);
       return s;
     }
@@ -55,7 +57,7 @@ export function persist() {
 
 export function newSave(name) {
   return {
-    version: 1, economy: 2, name, coins: 0, voyages: 0, done: {}, at: 'luka', trips: 0,
+    version: 1, economy: 2, name, coins: 0, voyages: 0, done: {}, at: 'luka', trips: 0, owned: {}, sails: 'bijela',
     muted: sound.muted, introSeen: false, math: newProgress(),
   };
 }
@@ -74,6 +76,11 @@ export function addCoins(delta) {
     el.parentElement.classList.add('bump');
   }
   return s.coins - before;
+}
+
+// Does the captain own this shop item?
+export function owns(itemId) {
+  return !!game.save?.owned?.[itemId];
 }
 
 export function isUnlocked(locId) {

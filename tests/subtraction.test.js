@@ -4,7 +4,9 @@ import {
   SKILLS, analyze, makeTask, columnHint, borrowHint, borrowPlan, columnStep, fullSolution, mentalHint, parrotClaim, taskFromNumbers,
 } from '../js/subjects/subtraction.js';
 import { analyzeAdd, addStep, addHint } from '../js/subjects/addition.js';
-import { newProgress, recordResult, pickSkill, UNLOCK_STREAK } from '../js/progress.js';
+import {
+  newProgress, normalizeProgress, recordResult, pickSkill, borrowRequired, UNLOCK_STREAK,
+} from '../js/progress.js';
 import { fmt, plural } from '../js/util.js';
 
 const RUNS = 400;
@@ -65,15 +67,29 @@ test('hints and solutions render for every column', () => {
   assert.ok(fullSolution(m).includes(fmt(m.answer)));
 });
 
-test('a skill unlocks after a first-try streak on the newest skill', () => {
+test('ladder: bez opens after 2, then borrowing; round numbers never gate', () => {
   const prog = newProgress();
-  for (let i = 0; i < UNLOCK_STREAK - 1; i++) assert.equal(recordResult(prog, 'bez', true), null);
-  assert.equal(recordResult(prog, 'bez', true).id, 'okrugli');
+  assert.equal(recordResult(prog, 'bez', true), null);
+  assert.equal(recordResult(prog, 'bez', true).id, 'posudba');
   assert.equal(prog.level, 1);
-  recordResult(prog, 'okrugli', true);
-  recordResult(prog, 'okrugli', false);
-  assert.equal(prog.skills.okrugli.streak, 0);
-  for (let i = 0; i < 50; i++) assert.ok(['bez', 'okrugli'].includes(pickSkill(prog)));
+  for (let i = 0; i < UNLOCK_STREAK - 1; i++) assert.equal(recordResult(prog, 'posudba', true), null);
+  recordResult(prog, 'posudba', false);
+  assert.equal(prog.skills.posudba.streak, 0);
+  for (let i = 0; i < 5; i++) assert.equal(recordResult(prog, 'okrugli', true), null);
+  assert.equal(prog.level, 1);
+  for (let i = 0; i < 200; i++) assert.ok(['bez', 'posudba', 'okrugli'].includes(pickSkill(prog)));
+  assert.ok(borrowRequired(prog, 'posudba'));
+  assert.ok(!borrowRequired(prog, 'bez'));
+  assert.ok(!borrowRequired(prog, 'okrugli'));
+});
+
+test('old saves are mapped onto the new ladder', () => {
+  const old = (level) => normalizeProgress({ level, skills: {} });
+  assert.equal(old(0).level, 0);
+  assert.equal(old(1).level, 1);
+  assert.equal(old(2).level, 1);
+  assert.equal(old(3).level, 2);
+  assert.equal(old(5).level, 4);
 });
 
 test('Croatian plural forms', () => {

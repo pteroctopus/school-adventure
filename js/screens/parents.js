@@ -1,6 +1,6 @@
 // Parents' overview: progress per skill and side skill, reset.
 
-import { SKILLS } from '../subjects/subtraction.js';
+import { SKILLS, LADDER, MENTAL_SKILL } from '../subjects/subtraction.js';
 import { UNLOCK_STREAK } from '../progress.js';
 import { game, stage, setKeys, persist, ZLATNIK } from '../state.js';
 import { escapeHtml, nWord } from '../util.js';
@@ -18,10 +18,19 @@ export function showParents() {
   const prevKeys = game.keyHandler;
   const s = game.save;
   const prog = s.math;
-  const rows = SKILLS.map((sk, i) => {
+  const rows = SKILLS.map(sk => {
     const st = prog.skills[sk.id];
-    const status = i < prog.level ? 'otključano' : i === prog.level ? 'vježba sada' : 'zaključano';
-    return `<tr class="${i > prog.level ? 'dim' : ''}"><td>${sk.name}</td><td class="ex">${sk.example}</td>
+    const i = LADDER.indexOf(sk.id);
+    let status;
+    let locked;
+    if (sk.id === MENTAL_SKILL) {
+      locked = prog.level < 1;
+      status = locked ? 'zaključano' : 'povremeno, uz put';
+    } else {
+      locked = i > prog.level;
+      status = i < prog.level ? 'otključano' : i === prog.level ? 'vježba sada' : 'zaključano';
+    }
+    return `<tr class="${locked ? 'dim' : ''}"><td>${sk.name}</td><td class="ex">${sk.example}</td>
       <td>${st.seen}</td><td>${pct(st)}</td><td>${status}</td></tr>`;
   }).join('');
   const extras = EXTRA_ROWS.map(([key, name, ex]) => {
@@ -38,8 +47,8 @@ export function showParents() {
         <thead><tr><th>Vještina</th><th>Primjer</th><th>Zadataka</th><th>Točno iz prve</th><th>Status</th></tr></thead>
         <tbody>${rows}${extras}</tbody>
       </table>
-      <p class="small">Nova vještina se otključa kad dijete ${UNLOCK_STREAK} puta zaredom iz prve točno riješi zadatak
-        najnovije vještine. Starije vještine se i dalje ponavljaju, češće one s više pogrešaka.
+      <p class="small">Nova vještina se otključa kad dijete ${UNLOCK_STREAK} puta zaredom (za prvu vještinu 2 puta) iz prve točno riješi
+        zadatak najnovije vještine. Okrugli brojevi napamet dolaze povremeno i ne zaustavljaju napredak. Starije vještine se i dalje ponavljaju, češće one s više pogrešaka.
         Dok vještina nije savladana, posuđivanje se mora zapisati iznad brojeva i provjerava se.
         Napredak je spremljen samo u ovom pregledniku.</p>
       <div class="row-btns">

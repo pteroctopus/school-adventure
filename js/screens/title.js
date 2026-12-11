@@ -10,7 +10,7 @@ export function showTitle() {
   setKeys(null);
   stage.innerHTML = `
     <div class="screen title-screen">
-      <div class="bg">${art.titleScene()}</div>
+      <div class="bg">${art.titleScene(game.save?.sails)}</div>
       <div class="title-box panel">
         <h1>Potraga za blagom</h1>
         <p class="subtitle">Gusarska škola matematike</p>

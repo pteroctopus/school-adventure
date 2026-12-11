@@ -5,7 +5,7 @@ import * as art from '../art.js';
 import { sound } from '../sound.js';
 import { makeTask, taskFromNumbers, columnHint, borrowHint, fullSolution } from '../subjects/subtraction.js';
 import { ColumnInput, MentalInput } from '../ui/inputs.js';
-import { game, stage, setKeys, addCoins, ZLATNIK } from '../state.js';
+import { game, stage, setKeys, addCoins, owns, ZLATNIK } from '../state.js';
 import { fmt, nWord, randInt, roundTo } from '../util.js';
 
 const LIVES = 3;
@@ -24,7 +24,7 @@ export function startEncounter(onDone) {
   overlay.className = 'overlay encounter';
   overlay.innerHTML = `
     <div class="panel enc-panel">
-      <div class="enc-scene">${art.battleScene()}</div>
+      <div class="enc-scene">${art.battleScene(s.sails)}</div>
       <div class="enc-body" id="enc-body"></div>
     </div>`;
   stage.querySelector('.screen').appendChild(overlay);
@@ -162,8 +162,13 @@ export function startEncounter(onDone) {
   // Krivonos, a wrong one lets him hit back; after a miss the worked answer
   // stays on screen until "Dalje".
   function fightPhase() {
-    let me = LIVES;
-    let him = LIVES;
+    // Shop items: armour gives an extra life, stronger cannons take one from
+    // Krivonos, the talisman forgives the first miss.
+    const myMax = LIVES + (owns('oklop') ? 1 : 0);
+    const hisMax = LIVES - (owns('topovi') ? 1 : 0);
+    let me = myMax;
+    let him = hisMax;
+    let charm = owns('talisman');
     let widget = null;
     let task = null;
     let state = 'wait';
@@ -178,8 +183,8 @@ export function startEncounter(onDone) {
       <div class="enc-foot"><span class="feedback" id="enc-fb"></span><button class="btn" id="enc-check">Pucaj!</button></div>`;
     const btn = $('#enc-check');
     const hearts = () => {
-      $('#hp-me').textContent = '♥'.repeat(me) + '♡'.repeat(LIVES - me);
-      $('#hp-him').textContent = '♥'.repeat(him) + '♡'.repeat(LIVES - him);
+      $('#hp-me').textContent = '♥'.repeat(me) + '♡'.repeat(myMax - me);
+      $('#hp-him').textContent = '♥'.repeat(him) + '♡'.repeat(hisMax - him);
     };
     hearts();
 
@@ -240,10 +245,12 @@ export function startEncounter(onDone) {
         return;
       }
       widget.reveal();
-      foot('Promašaj!', 'bad');
+      const saved = charm;
+      charm = false;
+      foot(saved ? 'Promašaj! Ali Lolin talisman te štiti.' : 'Promašaj!', saved ? 'info' : 'bad');
       $('#enc-hint').innerHTML = fullSolution(task).replaceAll(' − ', '\u00A0−\u00A0');
       fire('pirate', () => {
-        me--;
+        if (!saved) me--;
         hearts();
         state = 'read';
         btn.textContent = 'Dalje';

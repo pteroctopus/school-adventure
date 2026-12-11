@@ -1,16 +1,28 @@
 // Adaptive skill ladder: which skill to practise next and when to unlock one.
+// The ladder is LADDER (written skills); round numbers in the head are mixed
+// in from level 1 on and never block progress.
 
-import { SKILLS } from './subjects/subtraction.js';
+import { SKILLS, LADDER, MENTAL_SKILL } from './subjects/subtraction.js';
 
 export const UNLOCK_STREAK = 3;
+// He already knows written subtraction: the easiest step opens sooner.
+const UNLOCK_OVERRIDE = { bez: 2 };
+const NEWEST_SHARE = 0.55;
+const MENTAL_SHARE = 0.15;
 // Side skills tracked on their own: set-up of word problems, finding Kokica's
 // mistakes, checking by addition. They do not unlock ladder skills.
 export const EXTRAS = ['setup', 'papiga', 'provjera'];
-const NEWEST_SHARE = 0.55;
+// Saves before ladder 2 counted the level over this order.
+const OLD_ORDER = ['bez', 'okrugli', 'posudba', 'vise', 'nule', 'milijun'];
+
+export function unlockStreak(skillId) {
+  return UNLOCK_OVERRIDE[skillId] ?? UNLOCK_STREAK;
+}
 
 export function newProgress() {
-  return { level: 0, skills: Object.fromEntries(SKILLS.map(s => [s.id, emptyStats()])),
-    setup: emptyStats(), papiga: emptyStats(), provjera: emptyStats() };
+  const prog = { level: 0, ladder: 2, skills: Object.fromEntries(SKILLS.map(s => [s.id, emptyStats()])) };
+  for (const key of EXTRAS) prog[key] = emptyStats();
+  return prog;
 }
 
 function emptyStats() {
@@ -23,26 +35,32 @@ export function normalizeProgress(prog) {
   prog.skills ??= {};
   for (const s of SKILLS) prog.skills[s.id] ??= emptyStats();
   for (const key of EXTRAS) prog[key] ??= emptyStats();
-  prog.level = Math.min(Math.max(0, prog.level | 0), SKILLS.length - 1);
+  if (prog.ladder !== 2) {
+    const id = OLD_ORDER[prog.level | 0] ?? 'bez';
+    prog.level = id === MENTAL_SKILL ? 1 : Math.max(0, LADDER.indexOf(id));
+    prog.ladder = 2;
+  }
+  prog.level = Math.min(Math.max(0, prog.level | 0), LADDER.length - 1);
   return prog;
 }
 
 export function pickSkill(prog) {
-  const newest = SKILLS[prog.level];
-  if (prog.level === 0 || Math.random() < NEWEST_SHARE) return newest.id;
+  if (prog.level >= 1 && Math.random() < MENTAL_SHARE) return MENTAL_SKILL;
+  const newest = LADDER[prog.level];
+  if (prog.level === 0 || Math.random() < NEWEST_SHARE) return newest;
   // Older skills: the more mistakes, the more often they come back.
-  const older = SKILLS.slice(0, prog.level);
-  const weights = older.map(s => {
-    const st = prog.skills[s.id];
+  const older = LADDER.slice(0, prog.level);
+  const weights = older.map(id => {
+    const st = prog.skills[id];
     const accuracy = st.seen ? st.first / st.seen : 0.5;
     return 0.25 + (1 - accuracy);
   });
   let r = Math.random() * weights.reduce((x, y) => x + y, 0);
   for (let i = 0; i < older.length; i++) {
     r -= weights[i];
-    if (r <= 0) return older[i].id;
+    if (r <= 0) return older[i];
   }
-  return older[older.length - 1].id;
+  return older[older.length - 1];
 }
 
 // Returns the newly unlocked skill, or null.
@@ -55,10 +73,10 @@ export function recordResult(prog, skillId, firstTry) {
   } else {
     st.streak = 0;
   }
-  const newest = SKILLS[prog.level];
-  if (skillId === newest.id && st.streak >= UNLOCK_STREAK && prog.level < SKILLS.length - 1) {
+  const newest = LADDER[prog.level];
+  if (skillId === newest && st.streak >= unlockStreak(skillId) && prog.level < LADDER.length - 1) {
     prog.level++;
-    return SKILLS[prog.level];
+    return SKILLS.find(s => s.id === LADDER[prog.level]);
   }
   return null;
 }
@@ -70,5 +88,6 @@ export function recordExtra(prog, key, firstTry) {
 
 // Borrowing must be written down until the skill is mastered (a newer one unlocked).
 export function borrowRequired(prog, skillId) {
-  return SKILLS.findIndex(s => s.id === skillId) >= prog.level;
+  const i = LADDER.indexOf(skillId);
+  return i >= 0 && i >= prog.level;
 }

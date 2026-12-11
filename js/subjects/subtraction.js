@@ -3,14 +3,17 @@
 
 import { fmt, plural, randInt, pick } from '../util.js';
 
+// Ladder skills in order, then the mental side skill (mixed in, never a gate).
 export const SKILLS = [
   { id: 'bez', name: 'Bez posuđivanja', mode: 'column', example: '58 742 − 23 521' },
-  { id: 'okrugli', name: 'Okrugli brojevi napamet', mode: 'mental', example: '73 000 − 28 000' },
   { id: 'posudba', name: 'S posuđivanjem', mode: 'column', example: '52 418 − 27 305' },
   { id: 'vise', name: 'Više posuđivanja', mode: 'column', example: '634 152 − 287 469' },
   { id: 'nule', name: 'Posuđivanje preko nula', mode: 'column', example: '400 000 − 123 456' },
   { id: 'milijun', name: 'Do milijun', mode: 'column', example: '1 000 000 − 456 789' },
+  { id: 'okrugli', name: 'Okrugli brojevi napamet', mode: 'mental', example: '73 000 − 28 000' },
 ];
+export const LADDER = ['bez', 'posudba', 'vise', 'nule', 'milijun'];
+export const MENTAL_SKILL = 'okrugli';
 
 const PLACE_GEN = ['jedinica', 'desetica', 'stotica', 'tisućica',
   'desetica tisućica', 'stotica tisućica', 'milijuna'];
