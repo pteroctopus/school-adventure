@@ -4,6 +4,7 @@ import * as art from '../art.js';
 import { sound } from '../sound.js';
 import { game, stage, setKeys, persist, newSave } from '../state.js';
 import { escapeHtml } from '../util.js';
+import { VERSION } from '../version.js';
 import { showMap } from './map.js';
 
 export function showTitle() {
@@ -16,6 +17,7 @@ export function showTitle() {
         <p class="subtitle">Gusarska škola matematike</p>
         <div id="title-actions"></div>
       </div>
+      <div class="version">Verzija: ${escapeHtml(VERSION)}</div>
     </div>`;
   const box = document.getElementById('title-actions');
 

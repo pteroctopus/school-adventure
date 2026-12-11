@@ -1,0 +1,44 @@
+# Deploy the game to GitHub Pages on every push to main. Stamps the commit
+# and deploy time into js/version.js so the title screen shows which version
+# is live.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Build site with version stamp
+        run: |
+          mkdir _site
+          cp -r index.html css js _site/
+          stamp="${GITHUB_SHA::7} · $(TZ=Europe/Zagreb date '+%-d. %-m. %Y. %H:%M')"
+          echo "export const VERSION = '${stamp}';" > _site/js/version.js
+          cat _site/js/version.js
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
