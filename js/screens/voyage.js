@@ -140,6 +140,7 @@ function nextTask() {
   v.kind = task.mode === 'column' ? v.place.kind() : 'normal';
   const golden = v.index === v.golden;
   $('board').classList.toggle('golden', golden);
+  $('board').classList.remove('adding');
   $('task-no').textContent = `Zadatak ${v.index + 1} od ${TASKS}`;
   $('skill-tag').textContent = KIND_TAG[v.kind] ?? task.skill.name;
   $('check').hidden = false;
@@ -240,6 +241,7 @@ function choose(op) {
   setFeedback('');
   $('work').innerHTML = `<div class="missing"><div class="equation small">${equation(task, m)}</div><div id="calc"></div></div>`;
   if (m.op === '+') {
+    $('board').classList.add('adding');
     widget = new AdditionInput($('calc'), m.x, m.y);
     setHelp('Zbrajaj zdesna nalijevo. Prijenos možeš zapisati u kućicu iznad (strelica ↑). Enter = provjeri.');
     say(`Tako je! Skriveni broj dobijemo zbrajanjem: <b>${fmt(m.x)} + ${fmt(m.y)}</b>.`);
@@ -251,9 +253,21 @@ function choose(op) {
   }
 }
 
+// He subtracted where the step asks for addition: point it out, no attempt lost.
+function warnSubtracted() {
+  sound.play('wrong');
+  lola('sad');
+  setFeedback('Pazi, ovdje zbrajamo, a ti si oduzeo!', 'info');
+  say('Pogledaj znak: ovdje je <b>+</b>. Zbroji brojeve, ne oduzimaj ih. Ispravi kućice pa opet provjeri.');
+}
+
 function onMissingCheck() {
   const m = v.missing;
   const r = widget.check();
+  if (r.status === 'subtracted') {
+    warnSubtracted();
+    return;
+  }
   if (r.status === 'incomplete') {
     setFeedback('Upiši cijeli rezultat.', 'info');
     return;
@@ -422,10 +436,14 @@ function solved() {
 
   if (v.kind === 'verify') {
     v.phase = 'verify';
-    widget = new AdditionInput($('work'), task.answer, task.b);
-    setHelp('Zbrajaj zdesna nalijevo. Prijenos možeš zapisati u kućicu iznad (strelica ↑). Enter = provjeri.');
-    say(`${msg}<br><span class="hint">Sad provjeri zbrajanjem: razlika + umanjitelj mora dati umanjenik (${fmt(task.a)}).
-      Za točnu provjeru dobivaš još ${fmt(VERIFY_BONUS)}!</span>`);
+    $('board').classList.add('adding');
+    $('skill-tag').textContent = 'Provjera zbrajanjem';
+    $('work').innerHTML = `<div class="missing">
+      <div class="phase-banner">Sad <b>zbrajamo</b>: razlika + umanjitelj = ?</div><div id="calc"></div></div>`;
+    widget = new AdditionInput($('calc'), task.answer, task.b);
+    setHelp('Ovdje ZBRAJAŠ. Zbrajaj zdesna nalijevo. Prijenos možeš zapisati u kućicu iznad (strelica ↑). Enter = provjeri.');
+    say(`${msg}<br><span class="hint">Sad provjeri zbrajanjem: zbroji razliku i umanjitelj. Ako dobiješ umanjenik,
+      oduzimanje je točno! Za točnu provjeru dobivaš još ${fmt(VERIFY_BONUS)}.</span>`);
     return;
   }
   say(msg);
@@ -443,6 +461,10 @@ function onVerifyCheck() {
     say(text);
     finishTask();
   };
+  if (r.status === 'subtracted') {
+    warnSubtracted();
+    return;
+  }
   if (r.status === 'ok') {
     const first = v.verifyAttempts === 0;
     recordExtra(game.save.math, 'provjera', first);

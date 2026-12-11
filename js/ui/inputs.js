@@ -340,6 +340,11 @@ export class AdditionInput {
 
   check() {
     const ans = String(this.sum);
+    const typed = this.vals.slice().reverse().join('');
+    // Subtracted instead of added (the step before was a subtraction).
+    if (/^\d+$/.test(typed) && this.a !== this.b && Number(typed) === Math.abs(this.a - this.b)) {
+      return { status: 'subtracted' };
+    }
     if (this.vals.some(v => v === '')) return { status: 'incomplete', reason: 'empty' };
     const wrong = [];
     for (let p = 0; p < this.W; p++) if (this.vals[p] !== ans[ans.length - 1 - p]) wrong.push(p);

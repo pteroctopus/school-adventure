@@ -445,3 +445,11 @@ button { font: inherit; cursor: pointer; }
   .cert-seal { width: 3cm !important; }
   .no-print { display: none !important; }
 }
+
+/* Addition steps look different from subtraction, so the switch is not missed. */
+.board.adding { background: #eef6ea; border-color: #6fa86a; }
+.board.adding .columns.addition .row.bottom .sign { color: #1d7a3a; font-size: 7cqh; }
+.phase-banner {
+  background: #d6ecd0; border: 0.3cqh solid #6fa86a; border-radius: 1.2cqh;
+  padding: 0.8cqh 2cqh; font-size: 2.8cqh; color: #1d5a2a;
+}
