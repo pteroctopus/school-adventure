@@ -358,12 +358,14 @@ button { font: inherit; cursor: pointer; }
 .hp { color: #c0392b; letter-spacing: 0.2em; }
 
 /* ---------- Shop ---------- */
-.shop-grid { flex: 1; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4cqh; margin-top: 1.4cqh; }
+/* minmax(0, 1fr): columns may shrink below their content instead of overflowing the board. */
+.shop-grid { flex: 1; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4cqh; margin-top: 1.4cqh; }
 .card {
   background: #fffaf0;
   border: 0.3cqh solid #d8c08a;
   border-radius: 1.4cqh;
-  padding: 1cqh 1cqw;
+  padding: 1cqh 0.6cqw;
+  min-width: 0;
   display: flex; flex-direction: column; align-items: center; text-align: center;
 }
 .card.owned { background: #eef7ea; border-color: #9cc98f; }
@@ -371,7 +373,7 @@ button { font: inherit; cursor: pointer; }
 .card-icon svg { width: 100%; height: 100%; }
 .card-name { font-weight: 800; font-size: 2.3cqh; margin-top: 0.4cqh; }
 .card-desc { font-size: 1.8cqh; color: #6b5a45; flex: 1; margin: 0.4cqh 0 0.8cqh; }
-.card-foot { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 0.6cqw; }
+.card-foot { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.6cqh; }
 .card-price { display: inline-flex; align-items: center; gap: 0.4cqw; font-weight: 800; font-size: 2.2cqh; }
 .card-price .coin-svg { width: 2.8cqh; height: 2.8cqh; }
 .owned-tag { color: #1d7a3a; font-weight: 800; font-size: 2cqh; }
