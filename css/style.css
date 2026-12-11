@@ -88,6 +88,11 @@ button { font: inherit; cursor: pointer; }
 }
 .welcome { font-size: 3.2cqh; margin: 0; }
 .warn { color: #8b1a10; font-size: 2.2cqh; margin: 1cqh 0 0; }
+.version {
+  position: absolute; right: 1.5cqw; bottom: 1.2cqh;
+  font-size: 1.9cqh; color: #fff3d6; opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- HUD ---------- */
 .hud {
@@ -353,7 +358,7 @@ button { font: inherit; cursor: pointer; }
 .hp { color: #c0392b; letter-spacing: 0.2em; }
 
 /* ---------- Shop ---------- */
-.shop-grid { flex: 1; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4cqh; margin-top: 1.4cqh; }
+.shop-grid { flex: 1; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4cqh; margin-top: 1.4cqh; }
 .card {
   background: #fffaf0;
   border: 0.3cqh solid #d8c08a;
@@ -371,3 +376,72 @@ button { font: inherit; cursor: pointer; }
 .card-price .coin-svg { width: 2.8cqh; height: 2.8cqh; }
 .owned-tag { color: #1d7a3a; font-weight: 800; font-size: 2cqh; }
 .shop-q { font-size: 2.8cqh; text-align: center; margin: 1.4cqh 0 0; }
+
+/* ---------- Cave, treasure island ---------- */
+.lock.fresh { transform-box: fill-box; transform-origin: center; animation: unlockpop 0.6s ease-out; }
+@keyframes unlockpop { 0% { transform: scale(0.4) rotate(-40deg); } 70% { transform: scale(1.25); } 100% { transform: none; } }
+.flame { transform-box: fill-box; transform-origin: bottom; animation: flicker 0.9s ease-in-out infinite alternate; }
+@keyframes flicker { from { transform: scaleY(0.85) skewX(-4deg); } to { transform: scaleY(1.1) skewX(4deg); } }
+
+/* Hidden number */
+.missing { display: flex; flex-direction: column; align-items: center; gap: 1.4cqh; }
+.equation { font-size: 5.6cqh; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.equation.small { font-size: 3.6cqh; }
+.equation .unknown {
+  display: inline-block; min-width: 7cqh; padding: 0 1cqh;
+  border: 0.4cqh dashed #c8562c; border-radius: 1cqh; color: #c8562c; text-align: center;
+}
+.equation .found { color: #1d7a3a; }
+.choose-q { font-size: 3cqh; margin: 0; }
+
+/* ---------- Victory and certificate ---------- */
+.victory-panel { position: relative; overflow: hidden; }
+.chest.big { width: 32cqh; animation: hop 1.2s ease-in-out infinite; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i {
+  position: absolute; top: -3cqh;
+  width: 1.2cqh; height: 2cqh;
+  background: hsl(var(--h), 80%, 55%);
+  animation: fall 3s linear infinite;
+}
+@keyframes fall { to { transform: translateY(80cqh) rotate(540deg); } }
+
+.cert-overlay { z-index: 30; background: rgba(15, 35, 48, 0.75); }
+.certificate { width: 68cqw; display: flex; flex-direction: column; align-items: center; }
+.cert-inner {
+  width: 100%;
+  background: #fbf3dc;
+  border: 1cqh double #8a6a3a;
+  outline: 0.4cqh solid #c9a050; outline-offset: -2.4cqh;
+  padding: 4cqh 5cqw;
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #3a2410;
+}
+.cert-inner h1 { font-size: 8cqh; margin: 0; color: #7a2e12; letter-spacing: 0.08em; }
+.cert-inner h2 { font-size: 5.4cqh; margin: 0.6cqh 0; }
+.cert-inner h3 { font-size: 3.8cqh; margin: 1cqh 0; color: #7a2e12; }
+.cert-inner p { font-size: 2.6cqh; margin: 0.6cqh 0; }
+.cert-top { text-transform: uppercase; letter-spacing: 0.2em; font-size: 2cqh !important; }
+.cert-stats { font-family: "Trebuchet MS", Verdana, sans-serif; }
+.cert-foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 2cqh; font-size: 2cqh; }
+.cert-foot > div { width: 30%; }
+.cert-date, .cert-sign { font-size: 2.8cqh; font-style: italic; border-bottom: 0.2cqh solid #8a6a3a; padding: 0 2cqh; }
+.cert-seal { width: 12cqh !important; }
+.cert-seal .chest-svg { width: 100%; height: auto; }
+
+@media print {
+  @page { size: landscape; margin: 1cm; }
+  body { background: #fff; display: block; }
+  .stage { width: 100%; height: auto; aspect-ratio: auto; overflow: visible; container-type: normal; }
+  .stage > :not(.cert-overlay) { display: none; }
+  .cert-overlay { position: static; background: none; display: block; }
+  .certificate { width: 100%; }
+  .cert-inner { font-size: 14pt; padding: 1.5cm; }
+  .cert-inner h1 { font-size: 48pt; }
+  .cert-inner h2 { font-size: 32pt; }
+  .cert-inner h3 { font-size: 22pt; }
+  .cert-inner p, .cert-date, .cert-sign, .cert-foot { font-size: 14pt !important; }
+  .cert-seal { width: 3cm !important; }
+  .no-print { display: none !important; }
+}

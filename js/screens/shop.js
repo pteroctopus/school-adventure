@@ -25,6 +25,8 @@ export const ITEMS = [
     desc: 'Brod dobiva plava jedra.' },
   { id: 'zlatna', name: 'Zlatna jedra', costs: 'Zlatna jedra koštaju', acc: 'zlatna jedra', price: 250000, sails: true,
     desc: 'Najljepša jedra na svim morima.' },
+  { id: 'karta', name: 'Brkova karta', costs: 'Brkova karta košta', acc: 'Brkovu kartu', price: 200000,
+    desc: 'Pokazuje put do Otoka blaga. Treba ti nakon Špilje kostura.' },
 ];
 
 const MAX_ATTEMPTS = 3;

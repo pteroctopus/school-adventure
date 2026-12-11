@@ -83,9 +83,14 @@ export function owns(itemId) {
   return !!game.save?.owned?.[itemId];
 }
 
+// Each island opens after one finished voyage on the previous one; the
+// treasure island also needs Brko's map from the shop.
 export function isUnlocked(locId) {
+  const done = id => (game.save.done[id] ?? 0) >= 1;
   if (locId === 'luka') return true;
-  if (locId === 'papige') return (game.save.done.luka ?? 0) >= 1;
+  if (locId === 'papige') return done('luka');
+  if (locId === 'spilja') return done('papige');
+  if (locId === 'blago') return done('spilja') && owns('karta');
   return false;
 }
 

@@ -161,6 +161,16 @@ export function parrotClaim(task) {
   return { claim: Number(str), right: false };
 }
 
+// "Nepoznati broj": hide the minuend or the subtrahend of a task. The pupil
+// first picks the operation, then calculates the hidden number:
+//   □ − b = d  ->  □ = d + b      a − □ = d  ->  □ = a − d
+export function missingNumber(task) {
+  if (Math.random() < 0.5) {
+    return { unknown: 'umanjenik', op: '+', answer: task.a, x: task.answer, y: task.b };
+  }
+  return { unknown: 'umanjitelj', op: '−', answer: task.b, x: task.a, y: task.answer };
+}
+
 export function makeTask(skillId) {
   const skill = SKILLS.find(s => s.id === skillId);
   const { a, b, unit } = GENERATORS[skillId]();

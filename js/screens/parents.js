@@ -5,11 +5,13 @@ import { UNLOCK_STREAK } from '../progress.js';
 import { game, stage, setKeys, persist, ZLATNIK } from '../state.js';
 import { escapeHtml, nWord } from '../util.js';
 import { showTitle } from './title.js';
+import { showCertificate } from './certificate.js';
 
 const EXTRA_ROWS = [
   ['setup', 'Postavljanje zadatka iz priče', 'što se od čega oduzima'],
   ['papiga', 'Pronalaženje greške (Kokica)', 'je li račun točan'],
   ['provjera', 'Provjera zbrajanjem', 'razlika + umanjitelj'],
+  ['nepoznati', 'Skriveni umanjenik ili umanjitelj', '? − 234 567 = 123 456'],
 ];
 
 const pct = st => (st.seen ? `${Math.round((100 * st.first) / st.seen)} %` : '–');
@@ -42,7 +44,8 @@ export function showParents() {
   overlay.innerHTML = `
     <div class="panel parents-panel">
       <h2>Za roditelje</h2>
-      <p>Kapetan <b>${escapeHtml(s.name)}</b>: ${nWord(s.voyages, ['plovidba', 'plovidbe', 'plovidbi'])}, blago ${nWord(s.coins, ZLATNIK)}.</p>
+      <p>Kapetan <b>${escapeHtml(s.name)}</b>: ${nWord(s.voyages, ['plovidba', 'plovidbe', 'plovidbi'])}, blago ${nWord(s.coins, ZLATNIK)}.
+        ${s.won ? '<b>Brkovo blago je pronađeno!</b>' : ''}</p>
       <table>
         <thead><tr><th>Vještina</th><th>Primjer</th><th>Zadataka</th><th>Točno iz prve</th><th>Status</th></tr></thead>
         <tbody>${rows}${extras}</tbody>
@@ -53,6 +56,7 @@ export function showParents() {
         Napredak je spremljen samo u ovom pregledniku.</p>
       <div class="row-btns">
         <button class="btn" id="close">Zatvori</button>
+        ${s.won ? '<button class="btn secondary" id="cert">Povelja</button>' : ''}
         <button class="btn danger" id="reset">Obriši napredak</button>
       </div>
     </div>`;
@@ -62,6 +66,7 @@ export function showParents() {
     setKeys(prevKeys);
   };
   document.getElementById('close').onclick = close;
+  if (s.won) document.getElementById('cert').onclick = showCertificate;
   const reset = document.getElementById('reset');
   reset.onclick = () => {
     if (reset.dataset.armed) {

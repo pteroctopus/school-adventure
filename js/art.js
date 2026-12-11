@@ -181,7 +181,7 @@ function padlock(x, y) {
 
 function mapLabel(x, y, text, locked) {
   return `<text x="${x}" y="${y}" text-anchor="middle" class="map-label">${text}</text>
-    ${locked ? `${padlock(x, y + 30)}<text x="${x}" y="${y + 96}" text-anchor="middle" class="map-soon">uskoro</text>` : ''}`;
+    ${locked ? padlock(x, y + 30) : ''}`;
 }
 
 const LOC_ART = {
@@ -203,24 +203,32 @@ const LOC_ART = {
     <path d="M1080 690 Q1080 610 1120 610 Q1160 610 1160 690 Z" fill="#2b2520"/>
     <circle cx="1120" cy="580" r="16" fill="#f4efe2" stroke="${INK}" stroke-width="3"/>
     <circle cx="1114" cy="578" r="4" fill="${INK}"/><circle cx="1126" cy="578" r="4" fill="${INK}"/></g>`,
-  blago: () => `
+  blago: l => `
     <ellipse cx="1330" cy="300" rx="150" ry="70" fill="#d9b56c" stroke="${INK}" stroke-width="5"/>
     <ellipse cx="1330" cy="292" rx="110" ry="42" fill="#8fbf6a"/>
     ${palm(1270, 300, 0.4)}
-    <path d="M1340 270 l50 50 M1390 270 l-50 50" stroke="#c0392b" stroke-width="12" stroke-linecap="round"/>`,
+    ${l.found
+    ? `<g transform="translate(1322 248) scale(.26)">${chestBody()}</g>`
+    : '<path d="M1340 270 l50 50 M1390 270 l-50 50" stroke="#c0392b" stroke-width="12" stroke-linecap="round"/>'}`,
 };
 
 // Where the ship waits at each location, and the sailing routes between them.
-export const DOCKS = { luka: [525, 668], papige: [578, 468] };
-export const ROUTES = { 'luka-papige': 'M525 668 C610 620 560 530 578 468' };
+// Islands lie on one chain; a long trip sails every leg in between.
+export const CHAIN = ['luka', 'papige', 'spilja', 'blago'];
+export const DOCKS = { luka: [525, 668], papige: [578, 468], spilja: [845, 700], blago: [1190, 388] };
+export const ROUTES = {
+  'luka-papige': 'M525 668 C610 620 560 530 578 468',
+  'papige-spilja': 'M578 468 C610 570 740 640 845 700',
+  'spilja-blago': 'M845 700 C1010 770 1170 600 1190 388',
+};
 
 export function mapScene(locations, at, sails) {
   const [sx, sy] = DOCKS[at] ?? DOCKS.luka;
-  const route = `${ROUTES['luka-papige']} M840 430 C880 480 890 510 900 550 M1110 560 C1200 470 1250 420 1280 380`;
+  const route = Object.values(ROUTES).join(' ');
   const locs = locations.map(l => `
     <g class="loc ${l.open ? 'open' : 'locked'}" data-loc="${l.id}">
       <circle cx="${l.x}" cy="${l.y}" r="190" fill="transparent"/>
-      ${LOC_ART[l.id]()}
+      ${LOC_ART[l.id](l)}
       ${mapLabel(l.labelX, l.labelY, l.name, !l.open)}
     </g>`).join('');
   return scene(`
@@ -275,7 +283,11 @@ export function parrot(c = LOLA) {
 
 // ---------- Treasure chest ----------
 export function chest() {
-  return svg('0 0 300 250', `
+  return svg('0 0 300 250', chestBody(), 'class="chest-svg"');
+}
+
+function chestBody() {
+  return `
     <ellipse cx="150" cy="120" rx="140" ry="90" fill="#fff3b0" opacity=".7"/>
     <path d="M40 60 Q150 -20 260 60 L250 110 L50 110 Z" fill="#8b5a2b" stroke="${INK}" stroke-width="6"/>
     <path d="M60 70 Q150 10 240 70" fill="none" stroke="#e0b04a" stroke-width="8"/>
@@ -286,7 +298,7 @@ export function chest() {
     <path d="M40 160 H260 M40 200 H260" stroke="#e0b04a" stroke-width="8"/>
     <rect x="132" y="150" width="36" height="46" rx="5" fill="#e0b04a" stroke="${INK}" stroke-width="4"/>
     <circle cx="150" cy="168" r="6" fill="${INK}"/>
-  `, 'class="chest-svg"');
+  `;
 }
 
 export function coin() {
@@ -418,10 +430,94 @@ const SHOP_ICONS = {
 };
 
 export function shopIcon(id) {
+  if (id === 'karta') return cargoIcon(5);
   if (SHOP_ICONS[id]) return svg('0 0 64 64', SHOP_ICONS[id]);
   const c = SAILS[id] ?? SAILS.bijela;
   return svg('0 0 64 64', `<path d="M24 6 V58" stroke="#5b3a1d" stroke-width="4"/>
     <path d="M27 10 Q52 26 27 46 Z" fill="${c.main}" stroke="${c.edge}" stroke-width="3"/>
     <path d="M21 10 Q6 26 21 40 Z" fill="${c.second}" stroke="${c.edge}" stroke-width="3"/>
     <path d="M10 58 H44" stroke="#5b3a1d" stroke-width="5"/>`);
+}
+
+// ---------- Špilja kostura: stone door with 8 locks ----------
+export function caveScene() {
+  const drip = (x, h) => `<path d="M${x - 22} 80 L${x} ${80 + h} L${x + 22} 80 Z" fill="#4a3d4c"/>`;
+  const crystal = (x, y, c, s = 1) => `<path transform="translate(${x} ${y}) scale(${s})"
+    d="M0 0 L14 -46 L28 0 Z M20 0 L34 -30 L46 0 Z" fill="${c}" stroke="#1f1830" stroke-width="3" opacity=".9"/>`;
+  return scene(`
+    <defs><radialGradient id="c-glow" cx=".3" cy=".4" r=".7">
+      <stop offset="0" stop-color="#5b4a5e"/><stop offset="1" stop-color="#1c1620"/></radialGradient></defs>
+    <rect width="1600" height="900" fill="url(#c-glow)"/>
+    <path d="M0 0 H1600 V90 Q1300 130 1000 95 Q700 140 400 100 Q200 130 0 95 Z" fill="#2b2230"/>
+    ${[90, 260, 420, 640, 880, 1100, 1320, 1500].map((x, i) => drip(x, 60 + (i % 3) * 40)).join('')}
+    <path d="M0 640 Q400 600 800 640 T1600 630 V900 H0 Z" fill="#3a2f2c"/>
+    ${crystal(40, 640, '#7fd6e8', 1.3)}${crystal(640, 650, '#b48be8', 1.1)}${crystal(1450, 640, '#7fd6e8', 1.4)}
+    <g transform="translate(60 610)"><circle r="22" fill="#e8e2d0"/><circle cx="-8" cy="-2" r="5" fill="#2b2230"/>
+      <circle cx="8" cy="-2" r="5" fill="#2b2230"/><rect x="-10" y="14" width="20" height="10" rx="3" fill="#e8e2d0"/></g>
+  `);
+}
+
+const LOCKS = Array.from({ length: 8 }, (_, i) => [235 + (i % 4) * 90, i < 4 ? 215 : 305]);
+
+export function caveDoor(done, fresh = -1) {
+  const torch = x => `<rect x="${x - 6}" y="200" width="12" height="60" fill="#5b3a1d"/>
+    <path class="flame" d="M${x} 160 Q${x + 18} 185 ${x} 205 Q${x - 18} 185 ${x} 160 Z" fill="#f6a623"/>
+    <circle cx="${x}" cy="190" r="40" fill="#f6a623" opacity=".18"/>`;
+  const open = done >= LOCKS.length;
+  const locks = LOCKS.map(([x, y], i) => {
+    const on = i < done;
+    return `<g class="lock${i === fresh ? ' fresh' : ''}">
+      <circle cx="${x}" cy="${y}" r="28" fill="${on ? '#f2c230' : '#6e6670'}" stroke="#1f1830" stroke-width="4"/>
+      ${on ? `<circle cx="${x}" cy="${y}" r="38" fill="#f2c230" opacity=".25"/>
+        <path d="M${x - 11} ${y} l8 9 l15 -18" fill="none" stroke="#1d7a3a" stroke-width="6" stroke-linecap="round"/>`
+    : `<circle cx="${x}" cy="${y - 5}" r="6" fill="#1f1830"/><rect x="${x - 3}" y="${y - 2}" width="6" height="14" fill="#1f1830"/>`}
+    </g>`;
+  }).join('');
+  return scene(`
+    ${torch(150)}${torch(630)}
+    <path d="M180 430 V170 Q390 60 600 170 V430 Z" fill="${open ? '#0d0a10' : '#7d7480'}" stroke="#1f1830" stroke-width="8"/>
+    ${open ? '<path d="M390 430 L250 190 M390 430 L390 140 M390 430 L530 190" stroke="#f6d77a" stroke-width="10" opacity=".5"/>'
+    : `<path d="M390 115 V430" stroke="#5e5660" stroke-width="6"/>${locks}`}
+  `);
+}
+
+// ---------- Otok blaga: digging at the X ----------
+export function treasureScene() {
+  return scene(`
+    <defs><linearGradient id="t2-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ccaf2"/><stop offset="1" stop-color="#e2f5ff"/></linearGradient></defs>
+    <rect width="1600" height="900" fill="url(#t2-sky)"/>
+    ${cloud(980, 120, 0.7)}${cloud(260, 90, 0.5)}
+    <rect y="190" width="1600" height="60" fill="#3ba3cf"/>
+    ${waves(215, '#fff', 0.4, 120, 8)}
+    <path d="M0 240 Q400 220 800 245 T1600 235 V900 H0 Z" fill="#ecd08f"/>
+    ${palm(120, 420, 0.9)}${palm(1450, 400, 1)}${palm(1250, 380, 0.7)}
+    ${[[700, 520], [980, 700], [300, 760]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="30" ry="8" fill="#d6b46e"/>`).join('')}
+  `);
+}
+
+export function dig(done, total = 8) {
+  const k = Math.min(1, done / total);
+  return scene(`
+    <ellipse cx="380" cy="360" rx="170" ry="48" fill="#d6b46e"/>
+    ${done === 0 ? '<path d="M330 330 l100 60 M430 330 l-100 60" stroke="#c0392b" stroke-width="16" stroke-linecap="round"/>' : `
+      <ellipse cx="380" cy="362" rx="${50 + 105 * k}" ry="${14 + 30 * k}" fill="#8a6430"/>
+      <ellipse cx="380" cy="${362 + 6 * k}" rx="${30 + 80 * k}" ry="${8 + 20 * k}" fill="#5e4220"/>`}
+    ${done >= total ? `<g transform="translate(322 300) scale(.4)">${chestBody()}</g>` : ''}
+    <ellipse cx="610" cy="${380 - 20 * k}" rx="${20 + 70 * k}" ry="${8 + 34 * k}" fill="#e3c07a" stroke="#b8925a" stroke-width="3"/>
+    <g transform="translate(${620 + 30 * k} ${330 - 40 * k}) rotate(25)">
+      <rect x="-5" y="-90" width="10" height="90" fill="#8b5a2b"/><path d="M-22 0 H22 L16 40 Q0 52 -16 40 Z" fill="#9aa7b4" stroke="${INK}" stroke-width="3"/>
+    </g>
+  `);
+}
+
+export function keyIcon() {
+  return svg('0 0 64 64', `<circle cx="20" cy="32" r="12" fill="none" stroke="#e0b04a" stroke-width="6"/>
+    <path d="M32 32 H58 M48 32 V42 M56 32 V40" stroke="#e0b04a" stroke-width="6" stroke-linecap="round"/>`);
+}
+
+export function shovelIcon() {
+  return svg('0 0 64 64', `<g transform="rotate(35 32 32)"><rect x="29" y="4" width="6" height="34" fill="#8b5a2b"/>
+    <rect x="23" y="2" width="18" height="6" rx="3" fill="#8b5a2b"/>
+    <path d="M20 38 H44 L40 58 Q32 64 24 58 Z" fill="#9aa7b4" stroke="${INK}" stroke-width="3"/></g>`);
 }

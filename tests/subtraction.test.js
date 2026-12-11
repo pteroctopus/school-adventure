@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SKILLS, analyze, makeTask, columnHint, borrowHint, borrowPlan, columnStep, fullSolution, mentalHint, parrotClaim, taskFromNumbers,
+  SKILLS, analyze, makeTask, columnHint, borrowHint, borrowPlan, columnStep, fullSolution, mentalHint, parrotClaim, taskFromNumbers, missingNumber,
 } from '../js/subjects/subtraction.js';
 import { analyzeAdd, addStep, addHint } from '../js/subjects/addition.js';
 import {
@@ -150,4 +150,14 @@ test('taskFromNumbers builds a tribute task', () => {
   const t = taskFromNumbers(494500, 74800, 'Danak');
   assert.equal(t.answer, 419700);
   assert.equal(t.skill.name, 'Danak');
+});
+
+test('hidden number: the chosen operation gives the hidden number', () => {
+  for (let i = 0; i < RUNS; i++) {
+    const t = makeTask('vise');
+    const m = missingNumber(t);
+    const value = m.op === '+' ? m.x + m.y : m.x - m.y;
+    assert.equal(value, m.answer);
+    assert.equal(m.unknown === 'umanjenik' ? t.a : t.b, m.answer);
+  }
 });

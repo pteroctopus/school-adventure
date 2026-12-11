@@ -10,8 +10,9 @@ const UNLOCK_OVERRIDE = { bez: 2 };
 const NEWEST_SHARE = 0.55;
 const MENTAL_SHARE = 0.15;
 // Side skills tracked on their own: set-up of word problems, finding Kokica's
-// mistakes, checking by addition. They do not unlock ladder skills.
-export const EXTRAS = ['setup', 'papiga', 'provjera'];
+// mistakes, checking by addition, hidden minuend/subtrahend. They do not
+// unlock ladder skills.
+export const EXTRAS = ['setup', 'papiga', 'provjera', 'nepoznati'];
 // Saves before ladder 2 counted the level over this order.
 const OLD_ORDER = ['bez', 'okrugli', 'posudba', 'vise', 'nule', 'milijun'];
 
