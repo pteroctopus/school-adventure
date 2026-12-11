@@ -23,8 +23,10 @@ coins, so he has to calculate), and more happening in the scenes.
   of the treasure, rounded to 50.
   - *Pay:* written subtraction of the tribute from his real treasure.
   - *Fight:* cannon duel, 3 lives each; every round is a mental round-number
-    subtraction with a 20 s timer. Hit or miss is animated. Winning gives loot
-    (15 000-40 000); losing means paying the tribute after all.
+    subtraction with no time limit (a 20 s timer was tried and dropped after
+    playtest: too stressful). A right answer hits Krivonos, a wrong one lets
+    him hit back; after a miss the worked answer stays until "Dalje". Winning
+    gives loot (15 000-40 000); losing means paying the tribute after all.
 - **Otok papiga.** Building a rope bridge, one plank per task (visible in the
   scene). Task mix: 45 % "Je li Kokica u pravu?" (a finished result, right
   about 30 % of the time, otherwise a typical mistake: forgotten borrow,

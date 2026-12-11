@@ -1,5 +1,5 @@
 // Krivonos stops the ship: pay a tribute (written subtraction with the real
-// treasure) or fight a cannon duel (quick mental subtraction against a timer).
+// treasure) or fight a cannon duel (mental subtraction, no time limit).
 
 import * as art from '../art.js';
 import { sound } from '../sound.js';
@@ -8,7 +8,6 @@ import { ColumnInput, MentalInput } from '../ui/inputs.js';
 import { game, stage, setKeys, addCoins, ZLATNIK } from '../state.js';
 import { fmt, nWord, randInt, roundTo } from '../util.js';
 
-const ROUND_SECONDS = 20;
 const LIVES = 3;
 const MAX_ATTEMPTS = 3;
 
@@ -159,104 +158,107 @@ export function startEncounter(onDone) {
     });
   }
 
+  // Cannon duel without a clock: think as long as needed. A right answer hits
+  // Krivonos, a wrong one lets him hit back; after a miss the worked answer
+  // stays on screen until "Dalje".
   function fightPhase() {
     let me = LIVES;
     let him = LIVES;
     let widget = null;
     let task = null;
-    let busy = true;
+    let state = 'wait';
     body.innerHTML = `
       <div class="hp-row">
         <span>Tvoj brod <span id="hp-me" class="hp"></span></span>
         <span>Krivonos <span id="hp-him" class="hp"></span></span>
       </div>
-      <div class="timer"><div class="timer-bar" id="timer-bar"></div></div>
-      <p class="enc-q" id="enc-q">Pali topove! Svaki točan račun je pogodak.</p>
+      <p class="enc-q" id="enc-q">Nema žurbe, računaj u miru. Točan račun pogađa Krivonosa, a kad pogriješiš, on puca na tebe.</p>
       <div class="enc-work" id="enc-work"></div>
+      <p class="enc-hint" id="enc-hint"></p>
       <div class="enc-foot"><span class="feedback" id="enc-fb"></span><button class="btn" id="enc-check">Pucaj!</button></div>`;
+    const btn = $('#enc-check');
     const hearts = () => {
       $('#hp-me').textContent = '♥'.repeat(me) + '♡'.repeat(LIVES - me);
       $('#hp-him').textContent = '♥'.repeat(him) + '♡'.repeat(LIVES - him);
     };
     hearts();
 
-    const next = () => {
-      hearts();
-      if (him === 0) {
-        const loot = randInt(15, 40) * 1000 + randInt(0, 19) * 50;
-        const got = addCoins(loot);
-        sound.play('win');
-        overlay.querySelector('#b-pirate').classList.add('flee');
-        body.innerHTML = `
-          <div class="enc-talk">
-            <div class="enc-captain">${art.captain()}</div>
-            <div class="enc-speech">
-              <p><b>Pobijedio si!</b> Krivonos bježi i za sobom ostavlja škrinju s <b>${nWord(got, ZLATNIK)}</b>.</p>
-              <div class="row-btns"><button class="btn" id="go">Ploviti dalje</button></div>
-            </div>
-          </div>`;
-        $('#go').onclick = finish;
-        setKeys(e => { if (e.key === 'Enter') finish(); });
-        return;
-      }
-      if (me === 0) {
-        setTimeout(() => payPhase(true), 600);
-        return;
-      }
-      setTimeout(round, 700);
-    };
-
-    const resolve = hit => {
-      busy = true;
-      cancelAnimationFrame(frame);
-      widget.lock();
-      if (hit) {
-        foot('Pogodak!', 'ok');
-        fire('player', () => { him--; next(); });
-      } else {
-        widget.reveal();
-        foot(`Promašaj! Točno je ${fmt(task.answer)}.`, 'bad');
-        fire('pirate', () => { me--; next(); });
-      }
+    const won = () => {
+      const loot = randInt(15, 40) * 1000 + randInt(0, 19) * 50;
+      const got = addCoins(loot);
+      sound.play('win');
+      overlay.querySelector('#b-pirate').classList.add('flee');
+      body.innerHTML = `
+        <div class="enc-talk">
+          <div class="enc-captain">${art.captain()}</div>
+          <div class="enc-speech">
+            <p><b>Pobijedio si!</b> Krivonos bježi i za sobom ostavlja škrinju s <b>${nWord(got, ZLATNIK)}</b>.</p>
+            <div class="row-btns"><button class="btn" id="go">Ploviti dalje</button></div>
+          </div>
+        </div>`;
+      $('#go').onclick = finish;
+      setKeys(e => { if (e.key === 'Enter') finish(); });
     };
 
     function round() {
+      if (him === 0) {
+        won();
+        return;
+      }
+      if (me === 0) {
+        payPhase(true);
+        return;
+      }
       task = makeTask('okrugli');
       widget = new MentalInput($('#enc-work'), task);
-      $('#enc-q').textContent = 'Brzo izračunaj i pucaj!';
+      $('#enc-hint').textContent = '';
       foot('');
-      busy = false;
-      const bar = $('#timer-bar');
-      const start = performance.now();
-      const tick = now => {
-        const left = 1 - (now - start) / (ROUND_SECONDS * 1000);
-        bar.style.width = `${Math.max(0, left) * 100}%`;
-        bar.classList.toggle('low', left < 0.3);
-        if (left <= 0) {
-          resolve(false);
-          return;
-        }
-        frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
+      btn.textContent = 'Pucaj!';
+      state = 'aim';
     }
 
     const shoot = () => {
-      if (busy) return;
+      if (state === 'read') {
+        round();
+        return;
+      }
+      if (state !== 'aim') return;
       const r = widget.check();
-      if (r.status === 'incomplete') return;
-      resolve(r.status === 'ok');
+      if (r.status === 'incomplete') {
+        foot('Upiši rezultat.', 'info');
+        return;
+      }
+      state = 'firing';
+      widget.lock();
+      if (r.status === 'ok') {
+        foot('Pogodak!', 'ok');
+        fire('player', () => {
+          him--;
+          hearts();
+          setTimeout(round, 500);
+        });
+        return;
+      }
+      widget.reveal();
+      foot('Promašaj!', 'bad');
+      $('#enc-hint').innerHTML = fullSolution(task).replaceAll(' − ', '\u00A0−\u00A0');
+      fire('pirate', () => {
+        me--;
+        hearts();
+        state = 'read';
+        btn.textContent = 'Dalje';
+      });
     };
-    $('#enc-check').onclick = e => { e.currentTarget.blur(); shoot(); };
+    btn.onclick = e => { e.currentTarget.blur(); shoot(); };
     setKeys(e => {
       if (e.key === 'Enter') {
         e.preventDefault();
         shoot();
-      } else if (!busy && widget.handleKey(e)) {
+      } else if (state === 'aim' && widget.handleKey(e)) {
         e.preventDefault();
       }
     });
-    setTimeout(round, 900);
+    setTimeout(round, 600);
   }
 
   intro();

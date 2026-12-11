@@ -351,6 +351,3 @@ button { font: inherit; cursor: pointer; }
 .enc-foot { display: flex; gap: 2cqw; align-items: center; }
 .hp-row { width: 100%; display: flex; justify-content: space-between; font-weight: 700; font-size: 2.8cqh; }
 .hp { color: #c0392b; letter-spacing: 0.2em; }
-.timer { width: 100%; height: 1.6cqh; background: #e7cf98; border-radius: 1cqh; margin: 1cqh 0; overflow: hidden; }
-.timer-bar { height: 100%; width: 100%; background: #2f9e44; }
-.timer-bar.low { background: #c0392b; }
