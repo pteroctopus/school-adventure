@@ -10,6 +10,7 @@ import {
 } from '../state.js';
 import { fmt, nWord } from '../util.js';
 import { showMap } from './map.js';
+import { keypadHtml } from '../ui/keypad.js';
 
 export const ITEMS = [
   // costs: sentence start with the verb in the right number; acc: "vrati se po ...".
@@ -114,7 +115,8 @@ function buy(item) {
       <button class="btn" id="check">Provjeri</button>
       <button class="btn secondary" id="cancel">Odustani</button>
     </div>
-    <p class="keys-help">Upisuj znamenke zdesna nalijevo. Posuđivanje možeš zapisati iznad brojeva (strelica ↑). Enter = provjeri.</p>`;
+    <p class="keys-help">Upisuj znamenke zdesna nalijevo. Posuđivanje možeš zapisati iznad brojeva (strelica ↑). Enter = provjeri.</p>
+    ${keypadHtml()}`;
   say(enough ? 'Prije kupnje izračunaj koliko će ti zlatnika ostati.'
     : 'Nemaš dovoljno zlatnika. Izračunaj koliko ti još nedostaje, pa znaš koliko trebaš skupiti.');
   const widget = new ColumnInput($('work'), task);

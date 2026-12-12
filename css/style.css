@@ -455,3 +455,43 @@ button { font: inherit; cursor: pointer; }
   background: #d6ecd0; border: 0.3cqh solid #6fa86a; border-radius: 1.2cqh;
   padding: 0.8cqh 2cqh; font-size: 2.8cqh; color: #1d5a2a;
 }
+
+/* ---------- Touch devices: on-screen number pad ---------- */
+.keypad { display: none; }
+.touch .keypad {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 0.5cqh;
+  width: 100%;
+  margin-top: 1cqh;
+}
+.touch .keys-help { display: none; }
+.keypad button {
+  height: 7.5cqh;
+  padding: 0;
+  font: inherit; font-size: 3.6cqh; font-weight: 800;
+  color: #2b1a0c;
+  background: #fffaf0;
+  border: 0.3cqh solid #c9ad74;
+  border-radius: 1cqh;
+  box-shadow: 0 0.4cqh 0 #c9ad74;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.keypad button:active { transform: translateY(0.3cqh); box-shadow: 0 0.1cqh 0 #c9ad74; background: #fff3c4; }
+.keypad button[data-key^="Arrow"], .keypad button[data-key="Backspace"] { background: #ecd8a8; }
+.touch .stage, .touch button { touch-action: manipulation; }
+.touch .work .cell { height: 7cqh; font-size: 5.2cqh; }
+.touch .work .row.borrow .cell { height: 4.6cqh; }
+
+/* Phone held upright: ask to turn it. */
+.rotate-hint { display: none; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .rotate-hint {
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    position: fixed; inset: 0; z-index: 100;
+    background: #0f2330; color: #fff3d6;
+    font: 700 22px "Trebuchet MS", sans-serif; text-align: center; padding: 24px;
+  }
+  .rotate-hint span { font-weight: 400; font-size: 16px; margin-top: 8px; opacity: 0.8; }
+}

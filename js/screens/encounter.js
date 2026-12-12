@@ -7,6 +7,7 @@ import { makeTask, taskFromNumbers, columnHint, borrowHint, fullSolution } from 
 import { ColumnInput, MentalInput } from '../ui/inputs.js';
 import { game, stage, setKeys, addCoins, owns, ZLATNIK } from '../state.js';
 import { fmt, nWord, randInt, roundTo } from '../util.js';
+import { keypadHtml } from '../ui/keypad.js';
 
 const LIVES = 3;
 const MAX_ATTEMPTS = 3;
@@ -108,7 +109,8 @@ export function startEncounter(onDone) {
         a Krivonos uzima <b>${fmt(tribute)}</b>. Koliko ti zlatnika ostaje?</p>
       <div class="enc-work" id="enc-work"></div>
       <p class="enc-hint" id="enc-hint"></p>
-      <div class="enc-foot"><span class="feedback" id="enc-fb"></span><button class="btn" id="enc-check">Provjeri</button></div>`;
+      <div class="enc-foot"><span class="feedback" id="enc-fb"></span><button class="btn" id="enc-check">Provjeri</button></div>
+      ${keypadHtml()}`;
     const widget = new ColumnInput($('#enc-work'), task);
     const btn = $('#enc-check');
     const hint = html => { $('#enc-hint').innerHTML = html.replaceAll(' − ', ' − '); };
@@ -180,7 +182,8 @@ export function startEncounter(onDone) {
       <p class="enc-q" id="enc-q">Nema žurbe, računaj u miru. Točan račun pogađa Krivonosa, a kad pogriješiš, on puca na tebe.</p>
       <div class="enc-work" id="enc-work"></div>
       <p class="enc-hint" id="enc-hint"></p>
-      <div class="enc-foot"><span class="feedback" id="enc-fb"></span><button class="btn" id="enc-check">Pucaj!</button></div>`;
+      <div class="enc-foot"><span class="feedback" id="enc-fb"></span><button class="btn" id="enc-check">Pucaj!</button></div>
+      ${keypadHtml()}`;
     const btn = $('#enc-check');
     const hearts = () => {
       $('#hp-me').textContent = '♥'.repeat(me) + '♡'.repeat(myMax - me);

@@ -15,6 +15,7 @@ import { JUNGLE, makeJungleTeller, kokicaSays } from '../story/jungle.js';
 import { CAVE, makeCaveTeller, kostaRiddle } from '../story/cave.js';
 import { TREASURE, makeTreasureTeller, brkoRiddle } from '../story/treasure.js';
 import { showVictory } from './certificate.js';
+import { keypadHtml } from '../ui/keypad.js';
 import {
   game, stage, setKeys, persist, say, lola, parrotHtml, coinsHtml, muteHtml, bindMute, addCoins, floatText, owns, ZLATNIK,
 } from '../state.js';
@@ -121,6 +122,7 @@ export function startVoyage(locId) {
         <div id="feedback" class="feedback"></div>
         <div class="row-btns"><button class="btn" id="check">Provjeri</button></div>
         <p class="keys-help" id="keys-help"></p>
+        ${keypadHtml()}
       </section>
     </div>`;
   $('to-map').onclick = () => showMap();
@@ -498,6 +500,11 @@ function onVerifyCheck() {
 
 function onSetupCheck() {
   const task = v.task;
+  // Only the top number typed (e.g. "Postavi" tapped on a phone): go to the bottom one.
+  if (widget.wantsEnter()) {
+    widget.handleKey({ key: 'Enter' });
+    return;
+  }
   const r = widget.check();
   if (r.status === 'incomplete') {
     setFeedback('Upiši oba broja iz priče.', 'info');
