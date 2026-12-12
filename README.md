@@ -1,7 +1,8 @@
 # Potraga za blagom
 
-Gusarska avantura u pregledniku za vježbanje matematike (4. razred):
-pisano oduzimanje do milijun.
+Gusarska avantura u pregledniku za vježbanje zbrajanja i oduzimanja.
+Svako dijete ima svog kapetana i bira vježbu: zbrajanje, oduzimanje ili oboje,
+do 10, 20, 100 (napamet) ili do milijun (pisano).
 
 Igraj na: <https://pteroctopus.github.io/school-adventure/>
 
@@ -14,7 +15,8 @@ Igraj na: <https://pteroctopus.github.io/school-adventure/>
 - Na moru te može presresti kapetan Krivonos: plati danak ili se bori.
 
 Posuđivanje se zapisuje kao u školi (posuđena jedinica oduzima se od gornjeg
-broja). Nema vremenskog ograničenja. Napredak se sprema u pregledniku; pregled
+broja). Nema vremenskog ograničenja. Za malu djecu koja tek uče čitati tekstovi
+su kratki, a Lola ih može pročitati naglas. Napredak se sprema u pregledniku; pregled
 za roditelje je na karti („Za roditelje").
 
 ## Lokalno pokretanje

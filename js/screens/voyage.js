@@ -1,35 +1,41 @@
 // A voyage: 8 tasks at one location. Each solved task loads cargo (port),
 // lays a bridge plank (Otok papiga), opens a lock (Špilja kostura) or digs
-// deeper (Otok blaga); a chest waits at the end.
+// deeper (Otok blaga); a chest waits at the end. Works for every exercise:
+// small numbers in the head, written addition and written subtraction.
 
 import * as art from '../art.js';
 import { sound } from '../sound.js';
-import {
-  makeTask, taskFromNumbers, columnHint, borrowHint, mentalHint, fullSolution, parrotClaim, missingNumber,
-} from '../subjects/subtraction.js';
-import { addHint } from '../subjects/addition.js';
+import { taskFromNumbers, parrotClaim, missingNumber } from '../subjects/subtraction.js';
+import { additionClaim, addMissing } from '../subjects/addition.js';
+import { smallClaim, smallMissing, smallMissingHint } from '../subjects/mental.js';
+import { makeTrackTask, skillInfo } from '../subjects/tracks.js';
 import { pickSkill, recordResult, recordExtra, borrowRequired } from '../progress.js';
-import { ColumnInput, MentalInput, SetupInput, AdditionInput } from '../ui/inputs.js';
+import { MentalInput, SetupInput } from '../ui/inputs.js';
+import { makeWidget, hintFor, solutionFor, sumText, helpText } from '../ui/solve.js';
 import { PORT, makeStoryTeller } from '../story/port.js';
 import { JUNGLE, makeJungleTeller, kokicaSays } from '../story/jungle.js';
 import { CAVE, makeCaveTeller, kostaRiddle } from '../story/cave.js';
 import { TREASURE, makeTreasureTeller, brkoRiddle } from '../story/treasure.js';
+import {
+  game, stage, setKeys, persist, say, lola, parrotHtml, coinsHtml, muteHtml, bindMute, addCoins, floatText, owns,
+  currentTrack, econ, isYoung, ZLATNIK,
+} from '../state.js';
+import { fmt, nWord, pick } from '../util.js';
+import { showMap } from './map.js';
 import { showVictory } from './certificate.js';
 import { keypadHtml } from '../ui/keypad.js';
-import {
-  game, stage, setKeys, persist, say, lola, parrotHtml, coinsHtml, muteHtml, bindMute, addCoins, floatText, owns, ZLATNIK,
-} from '../state.js';
-import { fmt, nWord, pick, randInt, roundTo } from '../util.js';
-import { showMap } from './map.js';
 
 const TASKS = 8;
-const BASE_REWARDS = [10000, 5000, 2000];
-const MAX_ATTEMPTS = BASE_REWARDS.length;
+const MAX_ATTEMPTS = 3;
 const SETUP_SHARE = 0.5;
-const VERIFY_BONUS = 3000;
 const STREAK_FOR_BONUS = 3;
 const PRAISE = ['Bravo!', 'Odlično, kapetane!', 'Tako je!', 'Svaka čast!', 'Arrr, točno!', 'Sjajno računaš!'];
+const YOUNG_PRAISE = ['Bravo!', 'Tako je!', 'Super!', 'Točno!'];
 
+const roll = () => Math.random();
+
+// Per location: visuals, stories and the mix of task kinds, for written
+// (column) and for small mental exercises.
 const PLACES = {
   luka: {
     ...PORT,
@@ -37,7 +43,7 @@ const PLACES = {
     teller: makeStoryTeller,
     slot: i => art.cargoIcon(i),
     layer: null,
-    kind: () => 'normal',
+    kinds: { column: () => 'normal', mental: () => 'normal' },
     endTitle: 'Brod je opremljen!',
     endText: 'Brod je pun tereta i spreman za plovidbu.',
   },
@@ -47,11 +53,9 @@ const PLACES = {
     teller: makeJungleTeller,
     slot: () => art.plankIcon(),
     layer: (done, fresh) => art.bridge(done, fresh),
-    // Kokica's claims, checks by addition, and ordinary tasks.
-    kind: () => {
-      const r = Math.random();
-      if (r < 0.45) return 'check';
-      return r < 0.7 ? 'verify' : 'normal';
+    kinds: {
+      column: () => { const r = roll(); return r < 0.45 ? 'check' : r < 0.7 ? 'verify' : 'normal'; },
+      mental: () => (roll() < 0.4 ? 'check' : 'normal'),
     },
     endTitle: 'Most je gotov!',
     endText: 'Lola je prešla most i na drugoj strani pronašla škrinju!',
@@ -63,11 +67,9 @@ const PLACES = {
     riddle: kostaRiddle,
     slot: () => art.keyIcon(),
     layer: (done, fresh) => art.caveDoor(done, fresh),
-    // Kosta's hidden numbers, a few of Kokica's claims, and ordinary tasks.
-    kind: () => {
-      const r = Math.random();
-      if (r < 0.45) return 'missing';
-      return r < 0.6 ? 'check' : 'normal';
+    kinds: {
+      column: () => { const r = roll(); return r < 0.45 ? 'missing' : r < 0.6 ? 'check' : 'normal'; },
+      mental: () => { const r = roll(); return r < 0.45 ? 'missing' : r < 0.6 ? 'check' : 'normal'; },
     },
     endTitle: 'Vrata su otvorena!',
     endText: 'Iza kamenih vrata čekala je Kostina škrinja!',
@@ -80,7 +82,10 @@ const PLACES = {
     slot: () => art.shovelIcon(),
     layer: done => art.dig(done),
     // The final exam: every kind of task.
-    kind: () => pick(['normal', 'check', 'missing', 'missing', 'verify', 'normal']),
+    kinds: {
+      column: () => pick(['normal', 'check', 'missing', 'missing', 'verify', 'normal']),
+      mental: () => pick(['normal', 'check', 'missing', 'normal']),
+    },
     endTitle: 'Pronašao si Brkovo blago!',
     endText: 'Lopata je udarila u nešto tvrdo... škrinja starog gusara Brka!',
   },
@@ -94,8 +99,10 @@ const $ = id => document.getElementById(id);
 
 export function startVoyage(locId) {
   const place = PLACES[locId];
+  const young = isYoung();
+  document.body.classList.toggle('young', young);
   v = {
-    place, index: 0, earned: 0, firstTry: 0, streak: 0, golden: randInt(2, TASKS - 2),
+    place, young, index: 0, earned: 0, firstTry: 0, streak: 0, golden: Math.floor(2 + roll() * (TASKS - 3)),
     phase: 'input', kind: 'normal', task: null, story: place.teller(),
   };
   stage.innerHTML = `
@@ -112,7 +119,7 @@ export function startVoyage(locId) {
         </div>
         <div class="hud-group">${coinsHtml()}${muteHtml()}</div>
       </header>
-      ${parrotHtml(place.intro)}
+      ${parrotHtml(young ? place.youngIntro : place.intro)}
       <section class="board panel" id="board">
         <div class="board-head">
           <span id="task-no"></span><span id="streak" class="streak"></span><span class="skill-tag" id="skill-tag"></span>
@@ -132,41 +139,56 @@ export function startVoyage(locId) {
   nextTask();
 }
 
+function chooseKind(task) {
+  if (task.mode === 'column') return v.place.kinds.column();
+  // Round numbers on big exercises stay plain; small exercises get the full mix.
+  return task.small ? v.place.kinds.mental() : 'normal';
+}
+
+function claimFor(task) {
+  if (task.mode === 'mental') return smallClaim(task);
+  return task.op === '+' ? additionClaim(task) : parrotClaim(task);
+}
+
 function nextTask() {
   if (v.index >= TASKS) {
     endVoyage();
     return;
   }
-  const task = makeTask(pickSkill(game.save.math));
-  Object.assign(v, { task, attempts: 0, setupAttempts: 0, verifyAttempts: 0, chooseMistakes: 0 });
-  v.kind = task.mode === 'column' ? v.place.kind() : 'normal';
+  const task = makeTrackTask(pickSkill(game.save.math, currentTrack()));
+  Object.assign(v, { task, attempts: 0, setupAttempts: 0, verifyAttempts: 0, chooseMistakes: 0, missing: null });
+  v.kind = chooseKind(task);
   const golden = v.index === v.golden;
   $('board').classList.toggle('golden', golden);
-  $('board').classList.remove('adding');
+  $('board').classList.remove('adding', 'checking');
   $('task-no').textContent = `Zadatak ${v.index + 1} od ${TASKS}`;
   $('skill-tag').textContent = KIND_TAG[v.kind] ?? task.skill.name;
   $('check').hidden = false;
+  $('check').textContent = 'Provjeri';
   $('kokica').hidden = v.kind !== 'check';
   setFeedback('');
   const goldNote = golden ? '<span class="gold-note">Zlatni zadatak: dvostruka nagrada!</span><br>' : '';
 
   if (v.kind === 'check') {
-    const { claim, right } = parrotClaim(task);
+    const { claim, right } = claimFor(task);
     v.claimRight = right;
-    v.storyText = kokicaSays(task, claim);
+    v.storyText = kokicaSays(task, claim, v.young);
     showSolver(task, claim);
     say(goldNote + v.storyText);
     return;
   }
   if (v.kind === 'missing') {
-    showChoice(task, goldNote);
+    if (task.mode === 'mental') showMentalMissing(task, goldNote);
+    else showChoice(task, goldNote);
     return;
   }
-  v.storyText = v.story(task);
-  if (task.mode === 'column' && Math.random() < SETUP_SHARE) {
+  v.storyText = v.story(task, v.young);
+  if (task.mode === 'column' && roll() < SETUP_SHARE) {
     v.phase = 'setup';
     widget = new SetupInput($('work'), task);
-    setHelp('Postavi zadatak: gore upiši broj od kojeg oduzimaš, dolje broj koji oduzimaš. Enter = dalje.');
+    setHelp(task.op === '+'
+      ? 'Postavi zadatak: upiši oba broja iz priče, jedan ispod drugog. Enter = dalje.'
+      : 'Postavi zadatak: gore upiši broj od kojeg oduzimaš, dolje broj koji oduzimaš. Enter = dalje.');
     $('check').textContent = 'Postavi';
     say(`${goldNote}${v.storyText}<br><span class="hint">Postavi zadatak: upiši brojeve iz priče na ploču.</span>`);
     return;
@@ -177,32 +199,40 @@ function nextTask() {
 
 function showSolver(task, prefill = null) {
   v.phase = 'input';
-  const work = $('work');
-  if (task.mode === 'mental') {
-    widget = new MentalInput(work, task);
-    setHelp('Upiši rezultat i pritisni Enter.');
-  } else {
-    const requireBorrow = prefill === null && borrowRequired(game.save.math, task.skill.id);
-    widget = new ColumnInput(work, task, { requireBorrow, prefill });
-    setHelp(prefill === null
-      ? 'Upisuj znamenke zdesna nalijevo. Posuđivanje: klikni kućicu iznad znamenke (ili strelica ↑) i upiši novu znamenku. Enter = provjeri.'
-      : 'Klikni krivu znamenku i upiši točnu. Posuđivanje možeš zapisati iznad brojeva. Enter = provjeri.');
-  }
+  const requireBorrow = prefill === null && task.op === '−' && task.mode === 'column'
+    && borrowRequired(game.save.math, currentTrack(), task.skill.id);
+  widget = makeWidget($('work'), task, { requireBorrow, prefill });
+  $('board').classList.toggle('adding', task.op === '+' && task.mode === 'column');
+  setHelp(helpText(task, prefill));
   $('check').textContent = 'Provjeri';
 }
 
-// ---------- Hidden number: choose the operation, then calculate ----------
+// ---------- Hidden number ----------
 const SQUARE = '<span class="unknown">?</span>';
 
-function equation(task, m, value = null) {
-  const hidden = value === null ? SQUARE : `<b class="found">${fmt(value)}</b>`;
-  const a = m.unknown === 'umanjenik' ? hidden : fmt(task.a);
-  const b = m.unknown === 'umanjitelj' ? hidden : fmt(task.b);
-  return `${a} − ${b} = ${fmt(task.answer)}`;
+// "? − b = d", "a − ? = d", "? + b = s" or "a + ? = s", optionally with the
+// hidden number filled in.
+function equation(task, m, value = null, slot = SQUARE) {
+  const hidden = value === null ? slot : `<b class="found">${fmt(value)}</b>`;
+  const a = m.unknown === 'umanjenik' || m.unknown === 'prvi' ? hidden : fmt(task.a);
+  const b = m.unknown === 'umanjitelj' || m.unknown === 'drugi' ? hidden : fmt(task.b);
+  return `${a} ${task.op} ${b} = ${fmt(task.answer)}`;
 }
 
+// Small exercises: the hidden number is typed straight into the equation.
+function showMentalMissing(task, goldNote) {
+  const m = smallMissing(task);
+  v.missing = m;
+  v.phase = 'missing';
+  widget = new MentalInput($('work'), task, { template: equation(task, m, null, '%BOX%'), answer: m.answer });
+  v.storyText = v.young ? 'Koji broj nedostaje?' : 'Koji broj nedostaje? Upiši ga u kućicu.';
+  setHelp('Upiši broj koji nedostaje i pritisni Enter.');
+  say(goldNote + v.storyText);
+}
+
+// Written exercises: first choose the operation, then calculate.
 function showChoice(task, goldNote) {
-  const m = missingNumber(task);
+  const m = task.op === '+' ? addMissing(task) : missingNumber(task);
   v.missing = m;
   v.phase = 'choose';
   v.storyText = v.place.riddle(task, m);
@@ -231,9 +261,13 @@ function choose(op) {
     sound.play('wrong');
     lola('sad');
     setFeedback('Razmisli još jednom.', 'bad');
-    say(m.unknown === 'umanjenik'
-      ? 'Skriven je broj od kojeg smo oduzimali. On je veći od rezultata, pa ga dobijemo <b>zbrajanjem</b>: rezultat + broj koji smo oduzeli.'
-      : 'Skriven je broj koji smo oduzeli. Dobijemo ga <b>oduzimanjem</b>: od početnog broja oduzmemo rezultat.');
+    if (task.op === '+') {
+      say('Skriven je jedan od brojeva koje smo zbrajali. Dobijemo ga <b>oduzimanjem</b>: od zbroja oduzmemo drugi broj.');
+    } else {
+      say(m.unknown === 'umanjenik'
+        ? 'Skriven je broj od kojeg smo oduzimali. On je veći od rezultata, pa ga dobijemo <b>zbrajanjem</b>: rezultat + broj koji smo oduzeli.'
+        : 'Skriven je broj koji smo oduzeli. Dobijemo ga <b>oduzimanjem</b>: od početnog broja oduzmemo rezultat.');
+    }
     return;
   }
   sound.play('click');
@@ -242,29 +276,19 @@ function choose(op) {
   $('check').textContent = 'Provjeri';
   setFeedback('');
   $('work').innerHTML = `<div class="missing"><div class="equation small">${equation(task, m)}</div><div id="calc"></div></div>`;
-  if (m.op === '+') {
-    $('board').classList.add('adding');
-    widget = new AdditionInput($('calc'), m.x, m.y);
-    setHelp('Zbrajaj zdesna nalijevo. Prijenos možeš zapisati u kućicu iznad (strelica ↑). Enter = provjeri.');
-    say(`Tako je! Skriveni broj dobijemo zbrajanjem: <b>${fmt(m.x)} + ${fmt(m.y)}</b>.`);
-  } else {
-    v.calc = taskFromNumbers(m.x, m.y);
-    widget = new ColumnInput($('calc'), v.calc);
-    setHelp('Upisuj znamenke zdesna nalijevo. Posuđivanje: klikni kućicu iznad znamenke (ili strelica ↑). Enter = provjeri.');
-    say(`Tako je! Skriveni broj dobijemo oduzimanjem: <b>${fmt(m.x)} − ${fmt(m.y)}</b>.`);
-  }
-}
-
-// He subtracted where the step asks for addition: point it out, no attempt lost.
-function warnSubtracted() {
-  sound.play('wrong');
-  lola('sad');
-  setFeedback('Pazi, ovdje zbrajamo, a ti si oduzeo!', 'info');
-  say('Pogledaj znak: ovdje je <b>+</b>. Zbroji brojeve, ne oduzimaj ih. Ispravi kućice pa opet provjeri.');
+  v.calc = m.op === '+'
+    ? { op: '+', mode: 'column', a: m.x, b: m.y, answer: m.answer }
+    : taskFromNumbers(m.x, m.y);
+  widget = makeWidget($('calc'), v.calc);
+  $('board').classList.toggle('adding', m.op === '+');
+  setHelp(helpText(v.calc));
+  say(`Tako je! Skriveni broj dobijemo ${m.op === '+' ? 'zbrajanjem' : 'oduzimanjem'}: <b>${fmt(m.x)} ${m.op} ${fmt(m.y)}</b>.`);
 }
 
 function onMissingCheck() {
+  const task = v.task;
   const m = v.missing;
+  const mental = task.mode === 'mental';
   const r = widget.check();
   if (r.status === 'subtracted') {
     warnSubtracted();
@@ -284,25 +308,22 @@ function onMissingCheck() {
   sound.play('wrong');
   lola('sad');
   if (v.attempts >= MAX_ATTEMPTS) {
-    recordResult(game.save.math, v.task.skill.id, false);
+    recordResult(game.save.math, currentTrack(), task.skill.id, false);
     recordExtra(game.save.math, 'nepoznati', false);
     persist();
     widget.reveal();
     setFeedback('Evo točnog rješenja.', 'bad');
-    say(m.op === '+'
-      ? `${fmt(m.x)} + ${fmt(m.y)} = <b>${fmt(m.answer)}</b>. Provjera: ${equation(v.task, m, m.answer)}`
-      : `<span class="small">Pogledajmo zajedno:</span>${fullSolution(v.calc)}`);
+    say(mental ? smallMissingHint(task, m, 2) : `<span class="small">Pogledajmo zajedno:</span>${solutionFor(v.calc)}`);
     deliver(0);
     finishTask();
     return;
   }
   widget.markWrong(r);
-  setFeedback('Nije točno. Crvene kućice treba popraviti.', 'bad');
-  if (m.op === '+') say(addHint(m.x, m.y, r.focus.p, v.attempts));
-  else if (r.focus.kind === 'mark') say(borrowHint(v.calc, r.focus.p, v.attempts));
-  else say(columnHint(v.calc, r.focus.p, v.attempts));
+  setFeedback(mental ? 'Nije točno. Pokušaj još jednom.' : 'Nije točno. Crvene kućice treba popraviti.', 'bad');
+  say(mental ? smallMissingHint(task, m, v.attempts) : hintFor(v.calc, r, v.attempts));
 }
 
+// ---------- Common ----------
 function setHelp(text) {
   $('keys-help').textContent = text;
 }
@@ -332,6 +353,14 @@ function onKey(e) {
   if (v.phase !== 'done' && widget.handleKey(e)) e.preventDefault();
 }
 
+// He subtracted where the step asks for addition: point it out, no attempt lost.
+function warnSubtracted() {
+  sound.play('wrong');
+  lola('sad');
+  setFeedback('Pazi, ovdje zbrajamo, a ti si oduzeo!', 'info');
+  say('Pogledaj znak: ovdje je <b>+</b>. Zbroji brojeve, ne oduzimaj ih. Ispravi kućice pa opet provjeri.');
+}
+
 function onCheck() {
   if (v.phase === 'done') {
     v.index++;
@@ -353,6 +382,10 @@ function onCheck() {
   if (v.phase === 'choose') return;
   const task = v.task;
   const r = widget.check();
+  if (r.status === 'subtracted') {
+    warnSubtracted();
+    return;
+  }
   if (r.status === 'missingBorrow') {
     widget.askForBorrow(r.missing);
     setFeedback('Rezultat je točan! Još zapiši posuđivanje.', 'info');
@@ -373,41 +406,41 @@ function onCheck() {
   sound.play('wrong');
   lola('sad');
   if (v.attempts >= MAX_ATTEMPTS) {
-    recordResult(game.save.math, task.skill.id, false);
+    recordResult(game.save.math, currentTrack(), task.skill.id, false);
     if (v.kind === 'check') recordExtra(game.save.math, 'papiga', false);
     persist();
     widget.reveal();
     setFeedback('Evo točnog rješenja. Sljedeći put ide bolje!', 'bad');
-    say(`<span class="small">Pogledajmo zajedno:</span>${fullSolution(task)}`);
+    say(`<span class="small">Pogledajmo zajedno:</span> ${solutionFor(task)}`);
     deliver(0);
     finishTask();
     return;
   }
   widget.markWrong(r);
-  let hint;
-  if (task.mode === 'mental') hint = mentalHint(task, v.attempts);
-  else if (r.focus.kind === 'mark') hint = borrowHint(task, r.focus.p, v.attempts);
-  else hint = columnHint(task, r.focus.p, v.attempts);
-  const first = v.kind === 'check' && v.attempts === 1 && !v.claimRight
-    ? 'Kokica je ipak pogriješila! Popravi crvene kućice.'
-    : 'Nije točno. Crvene kućice treba popraviti.';
+  const mental = task.mode === 'mental';
+  let first = mental ? 'Nije točno. Pokušaj još jednom.' : 'Nije točno. Crvene kućice treba popraviti.';
+  if (v.kind === 'check' && v.attempts === 1 && !v.claimRight) {
+    first = mental ? 'Kokica je ipak pogriješila! Popravi njen broj.' : 'Kokica je ipak pogriješila! Popravi crvene kućice.';
+  }
   setFeedback(v.attempts === 1 ? first : 'Još nije točno. Pogledaj Lolin savjet.', 'bad');
-  say(hint);
+  say(hintFor(task, r, v.attempts));
 }
 
 function reward(attempts) {
-  const base = BASE_REWARDS[attempts] ?? 0;
+  const e = econ();
+  const base = e.rewards[attempts] ?? 0;
   if (!base) return 0;
-  let r = base + randInt(0, 39) * 50;
+  let r = base + e.jitter();
   if (v.streak >= STREAK_FOR_BONUS) r *= 1.5;
   if (v.index === v.golden) r *= 2;
-  return roundTo(r, 50);
+  return Math.round(r / e.round) * e.round;
 }
 
 function solved() {
   const task = v.task;
+  const track = currentTrack();
   const first = v.attempts === 0;
-  const unlocked = recordResult(game.save.math, task.skill.id, first);
+  const unlocked = recordResult(game.save.math, track, task.skill.id, first);
   if (v.kind === 'check') recordExtra(game.save.math, 'papiga', first);
   if (v.kind === 'missing') recordExtra(game.save.math, 'nepoznati', first && v.chooseMistakes === 0);
   if (first) {
@@ -425,61 +458,79 @@ function solved() {
   sound.play(unlocked ? 'unlock' : 'correct');
   setFeedback(`Točno! +${nWord(coins, ZLATNIK)}`, 'ok');
 
-  const sum = `${fmt(task.a)} − ${fmt(task.b)} = <b>${fmt(task.answer)}</b>.`;
+  const praise = pick(v.young ? YOUNG_PRAISE : PRAISE);
   let msg;
   if (v.kind === 'check') {
-    msg = v.claimRight ? `Tako je, Kokica je ovaj put bila u pravu! ${sum}` : `Bravo, uhvatio si Kokičinu grešku! ${sum}`;
+    msg = v.claimRight ? `Tako je, Kokica je ovaj put bila u pravu! ${sumText(task)}.` : `Bravo, uhvatio si Kokičinu grešku! ${sumText(task)}.`;
   } else if (v.kind === 'missing') {
-    msg = `${pick(PRAISE)} Skriveni broj je <b>${fmt(v.missing.answer)}</b>: ${equation(task, v.missing, v.missing.answer)}.`;
+    msg = `${praise} Skriveni broj je <b>${fmt(v.missing.answer)}</b>: ${equation(task, v.missing, v.missing.answer)}.`;
   } else {
-    msg = `${pick(PRAISE)} ${sum}`;
+    msg = `${praise} ${sumText(task)}.`;
   }
-  if (unlocked) msg += `<br><span class="unlock">Nova vještina: <b>${unlocked.name}</b>!</span>`;
+  if (unlocked) msg += `<br><span class="unlock">Nova vještina: <b>${skillInfo(unlocked).name}</b>!</span>`;
 
   if (v.kind === 'verify') {
-    v.phase = 'verify';
-    $('board').classList.add('adding');
-    $('skill-tag').textContent = 'Provjera zbrajanjem';
-    $('work').innerHTML = `<div class="missing">
-      <div class="phase-banner">Sad <b>zbrajamo</b>: razlika + umanjitelj = ?</div><div id="calc"></div></div>`;
-    widget = new AdditionInput($('calc'), task.answer, task.b);
-    setHelp('Ovdje ZBRAJAŠ. Zbrajaj zdesna nalijevo. Prijenos možeš zapisati u kućicu iznad (strelica ↑). Enter = provjeri.');
-    say(`${msg}<br><span class="hint">Sad provjeri zbrajanjem: zbroji razliku i umanjitelj. Ako dobiješ umanjenik,
-      oduzimanje je točno! Za točnu provjeru dobivaš još ${fmt(VERIFY_BONUS)}.</span>`);
+    startVerify(task, msg);
     return;
   }
   say(msg);
   finishTask();
 }
 
+// ---------- Check by the inverse operation ----------
+function startVerify(task, msg) {
+  v.phase = 'verify';
+  const bonus = fmt(econ().verifyBonus);
+  // Subtraction is checked by adding, addition by subtracting.
+  v.verifyTask = task.op === '−'
+    ? { op: '+', mode: 'column', a: task.answer, b: task.b, answer: task.a }
+    : taskFromNumbers(task.answer, task.b);
+  const adding = v.verifyTask.op === '+';
+  $('board').classList.toggle('adding', adding);
+  $('board').classList.toggle('checking', !adding);
+  $('skill-tag').textContent = adding ? 'Provjera zbrajanjem' : 'Provjera oduzimanjem';
+  $('work').innerHTML = `<div class="missing">
+    <div class="phase-banner">${adding ? 'Sad <b>zbrajamo</b>: razlika + umanjitelj = ?' : 'Sad <b>oduzimamo</b>: zbroj − drugi broj = ?'}</div>
+    <div id="calc"></div></div>`;
+  widget = makeWidget($('calc'), v.verifyTask);
+  setHelp(adding ? `Ovdje ZBRAJAŠ. ${helpText(v.verifyTask)}` : `Ovdje ODUZIMAŠ. ${helpText(v.verifyTask)}`);
+  say(adding
+    ? `${msg}<br><span class="hint">Sad provjeri zbrajanjem: zbroji razliku i umanjitelj. Ako dobiješ umanjenik,
+      oduzimanje je točno! Za točnu provjeru dobivaš još ${bonus}.</span>`
+    : `${msg}<br><span class="hint">Sad provjeri oduzimanjem: od zbroja oduzmi drugi broj. Ako dobiješ prvi broj,
+      zbrajanje je točno! Za točnu provjeru dobivaš još ${bonus}.</span>`);
+}
+
 function onVerifyCheck() {
-  const task = v.task;
+  const vt = v.verifyTask;
   const r = widget.check();
-  if (r.status === 'incomplete') {
-    setFeedback('Upiši cijeli zbroj.', 'info');
-    return;
-  }
-  const done = text => {
-    say(text);
-    finishTask();
-  };
   if (r.status === 'subtracted') {
     warnSubtracted();
     return;
   }
+  if (r.status === 'incomplete') {
+    setFeedback('Upiši cijeli rezultat.', 'info');
+    return;
+  }
+  const back = vt.op === '+' ? 'umanjenik, znači da je oduzimanje točno' : 'prvi broj, znači da je zbrajanje točno';
+  const done = text => {
+    say(text);
+    finishTask();
+  };
   if (r.status === 'ok') {
     const first = v.verifyAttempts === 0;
+    const bonus = econ().verifyBonus;
     recordExtra(game.save.math, 'provjera', first);
     persist();
     widget.lock();
     lola('happy');
     sound.play('correct');
     if (first) {
-      addCoins(VERIFY_BONUS);
-      floatText($('feedback'), `+${fmt(VERIFY_BONUS)}`);
+      addCoins(bonus);
+      floatText($('feedback'), `+${fmt(bonus)}`);
     }
-    setFeedback(first ? `Provjera je točna! +${nWord(VERIFY_BONUS, ZLATNIK)}` : 'Provjera je točna!', 'ok');
-    done(`${fmt(task.answer)} + ${fmt(task.b)} = <b>${fmt(task.a)}</b>. To je umanjenik, znači da je oduzimanje točno!`);
+    setFeedback(first ? `Provjera je točna! +${nWord(bonus, ZLATNIK)}` : 'Provjera je točna!', 'ok');
+    done(`${sumText(vt)}. To je ${back}!`);
     return;
   }
   v.verifyAttempts++;
@@ -489,15 +540,16 @@ function onVerifyCheck() {
     recordExtra(game.save.math, 'provjera', false);
     persist();
     widget.reveal();
-    setFeedback('Evo točnog zbroja.', 'bad');
-    done(`${fmt(task.answer)} + ${fmt(task.b)} = <b>${fmt(task.a)}</b>, a to je umanjenik.`);
+    setFeedback('Evo točnog rješenja.', 'bad');
+    done(`${sumText(vt)}, a to je ${back.split(',')[0]}.`);
     return;
   }
   widget.markWrong(r);
-  setFeedback('Zbroj nije točan. Crvene kućice treba popraviti.', 'bad');
-  say(addHint(task.answer, task.b, r.focus.p, v.verifyAttempts));
+  setFeedback('Nije točno. Crvene kućice treba popraviti.', 'bad');
+  say(hintFor(vt, r, v.verifyAttempts));
 }
 
+// ---------- Word-problem set-up ----------
 function onSetupCheck() {
   const task = v.task;
   // Only the top number typed (e.g. "Postavi" tapped on a phone): go to the bottom one.
@@ -527,7 +579,9 @@ function onSetupCheck() {
     persist();
     showSolver(task);
     setFeedback('Evo kako se postavlja. Sad izračunaj.', 'info');
-    say(`${v.storyText}<br><span class="hint">Od ${fmt(task.a)} oduzimamo ${fmt(task.b)}: gore je ono što je bilo na početku ili ukupno, dolje ono što se oduzima.</span>`);
+    say(task.op === '+'
+      ? `${v.storyText}<br><span class="hint">Zbrajamo ${fmt(task.a)} i ${fmt(task.b)}.</span>`
+      : `${v.storyText}<br><span class="hint">Od ${fmt(task.a)} oduzimamo ${fmt(task.b)}: gore je ono što je bilo na početku ili ukupno, dolje ono što se oduzima.</span>`);
     return;
   }
   widget.markWrong(r);
@@ -597,7 +651,7 @@ function endVoyage() {
   const id = v.place.id;
   s.done[id] = (s.done[id] ?? 0) + 1;
   s.voyages++;
-  const chest = addCoins(randInt(10, 25) * 1000 + randInt(0, 19) * 50);
+  const chest = addCoins(econ().chest());
   sound.play('win');
   if (id === 'blago' && !s.won) {
     s.won = true;

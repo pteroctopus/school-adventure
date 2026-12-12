@@ -507,3 +507,33 @@ button { font: inherit; cursor: pointer; }
   }
   .rotate-hint span { font-weight: 400; font-size: 16px; margin-top: 8px; opacity: 0.8; }
 }
+
+/* ---------- Captains and exercises ---------- */
+.captains { display: flex; flex-direction: column; gap: 1cqh; max-height: 30cqh; overflow-y: auto; margin: 1cqh 0; }
+.captain-row { display: flex; gap: 1cqw; align-items: stretch; }
+.captain-btn {
+  flex: 1; text-align: left;
+  display: flex; flex-direction: column;
+  padding: 0.8cqh 1.6cqh;
+  background: #fffaf0; border: 0.3cqh solid #c9ad74; border-radius: 1.2cqh;
+  box-shadow: 0 0.4cqh 0 #c9ad74;
+}
+.captain-btn:hover { background: #fff3c4; }
+.captain-btn b { font-size: 3cqh; color: #7a2e12; }
+.captain-btn span { font-size: 2cqh; color: #6b5a45; }
+.track-tag {
+  font-size: 2cqh; padding: 0.4cqh 1.2cqh; border-radius: 1cqh;
+  background: rgba(255, 243, 214, 0.2); color: #fff3d6;
+}
+.picker-panel { width: 70cqw; padding: 3cqh 3cqw; text-align: center; }
+.picker-panel h2 { font-family: Georgia, serif; color: #7a2e12; margin: 0 0 2cqh; font-size: 4.6cqh; }
+.picker-grid { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 1.2cqh 1.2cqw; align-items: center; }
+.picker-range { font-weight: 800; font-size: 3cqh; color: #4a2c12; text-align: right; padding-right: 1cqw; }
+.track-btn { font-size: 2.3cqh; padding: 1.2cqh 0.8cqw; }
+.track-btn.current { outline: 0.6cqh solid #f2c230; outline-offset: 0.3cqh; }
+
+/* Children who are just learning to read: bigger text, a "listen" button. */
+.young .bubble { font-size: 3.4cqh; }
+.young .mental { font-size: 7cqh; }
+.young .mental-box { min-width: 16cqh; height: 11cqh; }
+.bubble .listen { position: absolute; right: 1.2cqh; bottom: -2cqh; pointer-events: auto; }

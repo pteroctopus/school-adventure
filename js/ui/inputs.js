@@ -235,13 +235,17 @@ export class ColumnInput {
 // Column addition (checking a subtraction). Carry boxes above are a free
 // scratch aid: typed like borrow marks but not checked.
 export class AdditionInput {
-  constructor(root, a, b) {
+  constructor(root, a, b, { prefill = null } = {}) {
     this.a = a;
     this.b = b;
     this.sum = a + b;
     this.W = String(this.sum).length;
     this.cols = analyzeAdd(a, b);
     this.vals = Array(this.W).fill('');
+    if (prefill !== null) {
+      const str = String(prefill);
+      this.vals = this.vals.map((_, p) => str[str.length - 1 - p] ?? '');
+    }
     this.carry = Array(this.W).fill('');
     this.wrong = new Set();
     this.cursor = { row: 'result', p: 0 };
@@ -345,9 +349,12 @@ export class AdditionInput {
     if (/^\d+$/.test(typed) && this.a !== this.b && Number(typed) === Math.abs(this.a - this.b)) {
       return { status: 'subtracted' };
     }
-    if (this.vals.some(v => v === '')) return { status: 'incomplete', reason: 'empty' };
+    const filled = this.vals.map(v => v !== '');
+    if (!filled.some(Boolean)) return { status: 'incomplete', reason: 'empty' };
+    const leftmost = filled.lastIndexOf(true);
+    for (let p = 0; p < leftmost; p++) if (!filled[p]) return { status: 'incomplete', reason: 'gap' };
     const wrong = [];
-    for (let p = 0; p < this.W; p++) if (this.vals[p] !== ans[ans.length - 1 - p]) wrong.push(p);
+    for (let p = 0; p < this.W; p++) if (this.vals[p] !== (ans[ans.length - 1 - p] ?? '')) wrong.push(p);
     return wrong.length ? { status: 'wrong', wrong, focus: { kind: 'result', p: Math.min(...wrong) } } : { status: 'ok' };
   }
 
@@ -384,7 +391,7 @@ export class SetupInput {
     root.innerHTML = `
       <div class="setup">
         <div class="setup-row"><span class="sign"></span><button class="setup-box" data-f="top" tabindex="-1"></button></div>
-        <div class="setup-row"><span class="sign">−</span><button class="setup-box" data-f="bottom" tabindex="-1"></button></div>
+        <div class="setup-row"><span class="sign">${task.op ?? '−'}</span><button class="setup-box" data-f="bottom" tabindex="-1"></button></div>
         <div class="rule"></div>
         <div class="setup-row"><span class="sign"></span><span class="setup-box ghost">?</span></div>
       </div>`;
@@ -440,7 +447,7 @@ export class SetupInput {
     const a = Number(top);
     const b = Number(bottom);
     if (a === this.task.a && b === this.task.b) return { status: 'ok' };
-    if (a === this.task.b && b === this.task.a) return { status: 'swapped' };
+    if (a === this.task.b && b === this.task.a) return this.task.op === '+' ? { status: 'ok' } : { status: 'swapped' };
     const wrong = [];
     if (a !== this.task.a) wrong.push('top');
     if (b !== this.task.b) wrong.push('bottom');
@@ -465,17 +472,19 @@ export class SetupInput {
   }
 }
 
-// A single number typed from memory (round numbers).
+// A single number typed from memory. By default the task is shown as
+// "a op b = [box]"; `template` (with %BOX%) shows other layouts, e.g. a hidden
+// number "3 + [box] = 7", and `answer` then says what the box must hold.
 export class MentalInput {
-  constructor(root, task) {
+  constructor(root, task, { prefill = null, template = null, answer = null } = {}) {
     this.task = task;
-    this.value = '';
+    this.answer = answer ?? task.answer;
+    this.value = prefill === null ? '' : String(prefill);
+    // Kokica's number is replaced by the first digit typed, not appended to.
+    this.replaceNext = prefill !== null;
     this.locked = false;
-    root.innerHTML = `
-      <div class="mental">
-        <span class="expr">${fmt(task.a)} − ${fmt(task.b)} =</span>
-        <span class="mental-box active"></span>
-      </div>`;
+    const tpl = template ?? `${fmt(task.a)} ${task.op ?? '−'} ${fmt(task.b)} = %BOX%`;
+    root.innerHTML = `<div class="mental">${tpl.replace('%BOX%', '<span class="mental-box active"></span>')}</div>`;
     this.box = root.querySelector('.mental-box');
     this.update();
   }
@@ -488,13 +497,15 @@ export class MentalInput {
   handleKey(e) {
     if (this.locked) return false;
     if (isDigit(e.key)) {
-      if (this.value.length >= 7 || (this.value === '' && e.key === '0')) return true;
-      this.value += e.key;
+      if (this.value.length >= 7) return true;
+      // A lone 0 is a valid answer (5 − 5); typing on replaces it.
+      this.value = this.replaceNext || this.value === '0' ? e.key : this.value + e.key;
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
-      this.value = this.value.slice(0, -1);
+      this.value = this.replaceNext ? '' : this.value.slice(0, -1);
     } else {
       return false;
     }
+    this.replaceNext = false;
     this.box.classList.remove('wrong');
     this.update();
     return true;
@@ -502,7 +513,7 @@ export class MentalInput {
 
   check() {
     if (!this.value) return { status: 'incomplete', reason: 'empty' };
-    return Number(this.value) === this.task.answer ? { status: 'ok' } : { status: 'wrong' };
+    return Number(this.value) === this.answer ? { status: 'ok' } : { status: 'wrong' };
   }
 
   markWrong() {
@@ -510,7 +521,7 @@ export class MentalInput {
   }
 
   reveal() {
-    this.value = String(this.task.answer);
+    this.value = String(this.answer);
     this.box.classList.remove('wrong');
     this.box.classList.add('revealed');
     this.lock();

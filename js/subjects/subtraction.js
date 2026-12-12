@@ -13,7 +13,6 @@ export const SKILLS = [
   { id: 'okrugli', name: 'Okrugli brojevi napamet', mode: 'mental', example: '73 000 − 28 000' },
 ];
 export const LADDER = ['bez', 'posudba', 'vise', 'nule', 'milijun'];
-export const MENTAL_SKILL = 'okrugli';
 
 const PLACE_GEN = ['jedinica', 'desetica', 'stotica', 'tisućica',
   'desetica tisućica', 'stotica tisućica', 'milijuna'];
@@ -128,7 +127,9 @@ const GENERATORS = {
 
 // A task from given numbers (pirate tribute, shop). Not part of the skill ladder.
 export function taskFromNumbers(a, b, name = 'Račun') {
-  return { skill: { id: 'custom', name, mode: 'column' }, mode: 'column', a, b, answer: a - b, analysis: analyze(a, b) };
+  return {
+    skill: { id: 'custom', name, mode: 'column' }, op: '−', mode: 'column', a, b, answer: a - b, analysis: analyze(a, b),
+  };
 }
 
 // What Kokica the parrot claims the result is. About 30 % of the time she is
@@ -174,7 +175,7 @@ export function missingNumber(task) {
 export function makeTask(skillId) {
   const skill = SKILLS.find(s => s.id === skillId);
   const { a, b, unit } = GENERATORS[skillId]();
-  return { skill, mode: skill.mode, a, b, unit, answer: a - b, analysis: analyze(a, b) };
+  return { skill, op: '−', mode: skill.mode, a, b, unit, answer: a - b, analysis: analyze(a, b) };
 }
 
 // Borrowing is taught by decomposition: the borrowed 1 is taken from the top
@@ -247,21 +248,30 @@ export function borrowHint(task, p, level) {
 
 function mentalParts(task) {
   const zeros = String(task.unit).length - 1;
-  return { am: task.a / task.unit, bm: task.b / task.unit, zeros };
+  const am = task.a / task.unit;
+  const bm = task.b / task.unit;
+  return { am, bm, zeros, rm: task.op === '+' ? am + bm : am - bm };
+}
+
+// Round numbers in the head, for both operations.
+export function roundHint(task, level) {
+  const { am, bm, zeros, rm } = mentalParts(task);
+  if (level <= 1) return `Makni nule i zamisli da su to samo ${am} i ${bm}. Koliko je ${am} ${task.op} ${bm}?`;
+  return `${am} ${task.op} ${bm} = ${rm}. Sad dopiši ${zeros} ${plural(zeros, ['nulu', 'nule', 'nula'])}.`;
+}
+
+export function roundSolution(task) {
+  const { am, bm, zeros, rm } = mentalParts(task);
+  return `${am} ${task.op} ${bm} = ${rm}, dopišemo ${zeros} ${plural(zeros, ['nulu', 'nule', 'nula'])}: `
+    + `<b>${fmt(task.a)} ${task.op} ${fmt(task.b)} = ${fmt(task.answer)}</b>`;
 }
 
 export function mentalHint(task, level) {
-  const { am, bm, zeros } = mentalParts(task);
-  if (level <= 1) return `Makni nule i zamisli da su to samo ${am} i ${bm}. Koliko je ${am} − ${bm}?`;
-  return `${am} − ${bm} = ${am - bm}. Sad dopiši ${zeros} ${plural(zeros, ['nulu', 'nule', 'nula'])}.`;
+  return roundHint(task, level);
 }
 
 export function fullSolution(task) {
-  if (task.mode === 'mental') {
-    const { am, bm, zeros } = mentalParts(task);
-    return `${am} − ${bm} = ${am - bm}, dopišemo ${zeros} ${plural(zeros, ['nulu', 'nule', 'nula'])}: `
-      + `<b>${fmt(task.a)} − ${fmt(task.b)} = ${fmt(task.answer)}</b>`;
-  }
+  if (task.mode === 'mental') return roundSolution(task);
   const len = String(task.answer).length;
   const steps = task.analysis.cols
     .filter(c => c.p < len)

@@ -1,12 +1,19 @@
-// Krivonos stops the ship: pay a tribute (written subtraction with the real
-// treasure) or fight a cannon duel (mental subtraction, no time limit).
+// Krivonos stops the ship: pay a tribute or fight a cannon duel (no time
+// limit). On big exercises with subtraction the tribute is subtracted from
+// the real treasure by hand; otherwise paying means solving one task of the
+// chosen exercise. Duel rounds are mental tasks of the exercise.
 
 import * as art from '../art.js';
 import { sound } from '../sound.js';
-import { makeTask, taskFromNumbers, columnHint, borrowHint, fullSolution } from '../subjects/subtraction.js';
-import { ColumnInput, MentalInput } from '../ui/inputs.js';
-import { game, stage, setKeys, addCoins, owns, ZLATNIK } from '../state.js';
-import { fmt, nWord, randInt, roundTo } from '../util.js';
+import { taskFromNumbers } from '../subjects/subtraction.js';
+import { makeTrackTask } from '../subjects/tracks.js';
+import { pickSkill } from '../progress.js';
+import { makeWidget, hintFor, solutionFor } from '../ui/solve.js';
+import {
+  game, stage, setKeys, addCoins, owns, econ, moneyMath, currentTrack, readsAloud, ZLATNIK,
+} from '../state.js';
+import { speak } from '../speech.js';
+import { fmt, nWord, pick } from '../util.js';
 import { keypadHtml } from '../ui/keypad.js';
 
 const LIVES = 3;
@@ -20,7 +27,12 @@ const SHIPS = {
 
 export function startEncounter(onDone) {
   const s = game.save;
-  const tribute = Math.max(1000, roundTo(s.coins * (0.1 + Math.random() * 0.1), 50));
+  const e = econ();
+  const tribute = Math.max(e.minTribute, Math.round((s.coins * (0.1 + Math.random() * 0.1)) / e.tributeRound) * e.tributeRound);
+  const track = currentTrack();
+  // One task of the chosen exercise: written for paying, in the head for the duel.
+  const exerciseTask = () => makeTrackTask(pickSkill(game.save.math, track));
+  const duelTask = () => (track.scale === 'big' ? makeTrackTask(pick(track.side)) : exerciseTask());
   const overlay = document.createElement('div');
   overlay.className = 'overlay encounter';
   overlay.innerHTML = `
@@ -44,6 +56,11 @@ export function startEncounter(onDone) {
     setKeys(null);
     overlay.querySelector('#b-pirate').classList.add('flee');
     setTimeout(finish, 1000);
+  };
+
+  // With read-aloud switched on, children who are just learning to read hear Krivonos too.
+  const talk = html => {
+    if (readsAloud()) speak(html);
   };
 
   const foot = (fb, kind = '') => {
@@ -96,22 +113,27 @@ export function startEncounter(onDone) {
           </div>
         </div>
       </div>`;
+    talk(body.querySelector('.enc-speech p').innerHTML);
     $('#pay').onclick = () => payPhase(false);
     $('#fight').onclick = fightPhase;
   }
 
   function payPhase(lost) {
-    const task = taskFromNumbers(s.coins, tribute, 'Danak');
+    const treasureMaths = moneyMath();
+    const task = treasureMaths ? taskFromNumbers(s.coins, tribute, 'Danak') : exerciseTask();
     let attempts = 0;
     let done = false;
+    const lostNote = lost ? 'Krivonos je ovaj put jači, moraš platiti. ' : '';
     body.innerHTML = `
-      <p class="enc-q">${lost ? 'Krivonos je ovaj put jači, moraš platiti. ' : ''}Imaš <b>${nWord(s.coins, ZLATNIK)}</b>,
-        a Krivonos uzima <b>${fmt(tribute)}</b>. Koliko ti zlatnika ostaje?</p>
+      <p class="enc-q">${treasureMaths
+    ? `${lostNote}Imaš <b>${nWord(s.coins, ZLATNIK)}</b>, a Krivonos uzima <b>${fmt(tribute)}</b>. Koliko ti zlatnika ostaje?`
+    : `${lostNote}Krivonos uzima <b>${nWord(tribute, ZLATNIK)}</b>. Riješi njegov zadatak i plati danak.`}</p>
       <div class="enc-work" id="enc-work"></div>
       <p class="enc-hint" id="enc-hint"></p>
       <div class="enc-foot"><span class="feedback" id="enc-fb"></span><button class="btn" id="enc-check">Provjeri</button></div>
       ${keypadHtml()}`;
-    const widget = new ColumnInput($('#enc-work'), task);
+    const widget = makeWidget($('#enc-work'), task);
+    talk(body.querySelector('.enc-q').innerHTML);
     const btn = $('#enc-check');
     const hint = html => { $('#enc-hint').innerHTML = html.replaceAll(' − ', ' − '); };
     const paid = text => {
@@ -134,7 +156,7 @@ export function startEncounter(onDone) {
         widget.lock();
         sound.play('correct');
         foot('Točno!', 'ok');
-        paid(`Krivonos je uzeo danak i otplovio. Ostalo ti je <b>${nWord(task.answer, ZLATNIK)}</b>.`);
+        paid(`Krivonos je uzeo danak i otplovio. Ostalo ti je <b>${nWord(Math.max(0, s.coins - tribute), ZLATNIK)}</b>.`);
         return;
       }
       attempts++;
@@ -142,12 +164,12 @@ export function startEncounter(onDone) {
       if (attempts >= MAX_ATTEMPTS) {
         widget.reveal();
         foot('Evo točnog rješenja.', 'bad');
-        paid(fullSolution(task));
+        paid(solutionFor(task));
         return;
       }
       widget.markWrong(r);
-      foot('Nije točno. Crvene kućice treba popraviti.', 'bad');
-      hint(r.focus.kind === 'mark' ? borrowHint(task, r.focus.p, attempts) : columnHint(task, r.focus.p, attempts));
+      foot(task.mode === 'mental' ? 'Nije točno. Pokušaj još jednom.' : 'Nije točno. Crvene kućice treba popraviti.', 'bad');
+      hint(hintFor(task, r, attempts));
     };
     btn.onclick = e => { e.currentTarget.blur(); check(); };
     setKeys(e => {
@@ -192,7 +214,7 @@ export function startEncounter(onDone) {
     hearts();
 
     const won = () => {
-      const loot = randInt(15, 40) * 1000 + randInt(0, 19) * 50;
+      const loot = e.loot();
       const got = addCoins(loot);
       sound.play('win');
       overlay.querySelector('#b-pirate').classList.add('flee');
@@ -217,8 +239,8 @@ export function startEncounter(onDone) {
         payPhase(true);
         return;
       }
-      task = makeTask('okrugli');
-      widget = new MentalInput($('#enc-work'), task);
+      task = duelTask();
+      widget = makeWidget($('#enc-work'), task);
       $('#enc-hint').textContent = '';
       foot('');
       btn.textContent = 'Pucaj!';
@@ -251,7 +273,7 @@ export function startEncounter(onDone) {
       const saved = charm;
       charm = false;
       foot(saved ? 'Promašaj! Ali Lolin talisman te štiti.' : 'Promašaj!', saved ? 'info' : 'bad');
-      $('#enc-hint').innerHTML = fullSolution(task).replaceAll(' − ', '\u00A0−\u00A0');
+      $('#enc-hint').innerHTML = solutionFor(task).replaceAll(' − ', '\u00A0−\u00A0');
       fire('pirate', () => {
         if (!saved) me--;
         hearts();

@@ -1,8 +1,7 @@
 // The end of the adventure: Brko's treasure and a printable certificate.
 
 import * as art from '../art.js';
-import { SKILLS } from '../subjects/subtraction.js';
-import { game, stage, setKeys, ZLATNIK } from '../state.js';
+import { game, stage, setKeys, currentTrack, ZLATNIK } from '../state.js';
 import { escapeHtml, fmt, nWord } from '../util.js';
 import { showMap } from './map.js';
 
@@ -10,11 +9,16 @@ function totals() {
   const prog = game.save.math;
   let seen = 0;
   let first = 0;
-  for (const s of SKILLS) {
-    seen += prog.skills[s.id].seen;
-    first += prog.skills[s.id].first;
+  for (const st of Object.values(prog.skills)) {
+    seen += st.seen;
+    first += st.first;
   }
   return { seen, pct: seen ? Math.round((100 * first) / seen) : 0 };
+}
+
+// "Zbrajanje i oduzimanje do 10" -> "zbrajanja i oduzimanja do 10" (Majstor + genitive).
+function masterOf() {
+  return currentTrack().name.replace(/zbrajanje/i, 'zbrajanja').replace(/oduzimanje/i, 'oduzimanja');
 }
 
 function today() {
@@ -42,7 +46,7 @@ export function showVictory({ firstTry, tasks, earned, chest }) {
       <p>Lopata je udarila u škrinju starog gusara Brka. Lola pleše od sreće!</p>
       <p>U zadnjoj plovidbi iz prve točno: <b>${firstTry} od ${tasks}</b>. Zarađeno <b>${nWord(earned, ZLATNIK)}</b>,
         a u Brkovoj škrinji još <b>${fmt(chest)}</b>.</p>
-      <p class="unlock">Postao si <b>Majstor oduzimanja do milijun</b>!</p>
+      <p class="unlock">Postao si <b>Majstor ${masterOf()}</b>!</p>
       <div class="row-btns">
         <button class="btn" id="cert">Moja povelja</button>
         <button class="btn secondary" id="map">Na kartu</button>
@@ -69,7 +73,7 @@ export function showCertificate() {
         <p>Ova povelja pripada kapetanu</p>
         <h2>${escapeHtml(s.name)}</h2>
         <p>koji je preplovio sva mora, nadmudrio kapetana Krivonosa i pronašao Brkovo blago.</p>
-        <h3>Majstor oduzimanja do milijun</h3>
+        <h3>Majstor ${masterOf()}</h3>
         <p class="cert-stats">Riješeno zadataka: <b>${seen}</b> · Točno iz prve: <b>${pct} %</b> ·
           Plovidbi: <b>${s.voyages}</b></p>
         <div class="cert-foot">

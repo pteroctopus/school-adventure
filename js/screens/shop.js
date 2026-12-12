@@ -1,12 +1,17 @@
-// Šime's shop in the port. Every purchase is a subtraction with the real
-// treasure: how much is left, or, when it is not enough, how much is missing.
+// Šime's shop in the port. On big exercises with subtraction every purchase
+// is a subtraction with the real treasure: how much is left, or, when it is
+// not enough, how much is missing. On other exercises a purchase costs one
+// task of the exercise, and prices are small.
 
 import * as art from '../art.js';
 import { sound } from '../sound.js';
-import { taskFromNumbers, columnHint, borrowHint, fullSolution } from '../subjects/subtraction.js';
-import { ColumnInput } from '../ui/inputs.js';
+import { taskFromNumbers } from '../subjects/subtraction.js';
+import { makeTrackTask } from '../subjects/tracks.js';
+import { pickSkill } from '../progress.js';
+import { makeWidget, hintFor, solutionFor, helpText } from '../ui/solve.js';
 import {
-  game, stage, setKeys, persist, say, lola, parrotHtml, coinsHtml, muteHtml, bindMute, addCoins, ZLATNIK,
+  game, stage, setKeys, persist, say, lola, parrotHtml, coinsHtml, muteHtml, bindMute, addCoins, moneyMath,
+  currentTrack, ZLATNIK,
 } from '../state.js';
 import { fmt, nWord } from '../util.js';
 import { showMap } from './map.js';
@@ -14,25 +19,28 @@ import { keypadHtml } from '../ui/keypad.js';
 
 export const ITEMS = [
   // costs: sentence start with the verb in the right number; acc: "vrati se po ...".
-  { id: 'oklop', name: 'Oklop za brod', costs: 'Oklop za brod košta', acc: 'oklop', price: 120000,
+  { id: 'oklop', name: 'Oklop za brod', costs: 'Oklop za brod košta', acc: 'oklop', price: 120000, small: 30,
     desc: 'U borbi s gusarima tvoj brod ima 4 srca umjesto 3.' },
-  { id: 'topovi', name: 'Jači topovi', costs: 'Jači topovi koštaju', acc: 'jače topove', price: 150000,
+  { id: 'topovi', name: 'Jači topovi', costs: 'Jači topovi koštaju', acc: 'jače topove', price: 150000, small: 40,
     desc: 'Krivonos u borbi ima samo 2 srca.' },
-  { id: 'talisman', name: 'Lolin talisman', costs: 'Lolin talisman košta', acc: 'Lolin talisman', price: 90000,
+  { id: 'talisman', name: 'Lolin talisman', costs: 'Lolin talisman košta', acc: 'Lolin talisman', price: 90000, small: 20,
     desc: 'Prvi promašaj u svakoj borbi ne košta srce.' },
-  { id: 'crvena', name: 'Crvena jedra', costs: 'Crvena jedra koštaju', acc: 'crvena jedra', price: 40000, sails: true,
+  { id: 'crvena', name: 'Crvena jedra', costs: 'Crvena jedra koštaju', acc: 'crvena jedra', price: 40000, small: 10, sails: true,
     desc: 'Brod dobiva crvena jedra.' },
-  { id: 'plava', name: 'Plava jedra', costs: 'Plava jedra koštaju', acc: 'plava jedra', price: 40000, sails: true,
+  { id: 'plava', name: 'Plava jedra', costs: 'Plava jedra koštaju', acc: 'plava jedra', price: 40000, small: 10, sails: true,
     desc: 'Brod dobiva plava jedra.' },
-  { id: 'zlatna', name: 'Zlatna jedra', costs: 'Zlatna jedra koštaju', acc: 'zlatna jedra', price: 250000, sails: true,
+  { id: 'zlatna', name: 'Zlatna jedra', costs: 'Zlatna jedra koštaju', acc: 'zlatna jedra', price: 250000, small: 60, sails: true,
     desc: 'Najljepša jedra na svim morima.' },
-  { id: 'karta', name: 'Brkova karta', costs: 'Brkova karta košta', acc: 'Brkovu kartu', price: 200000,
+  { id: 'karta', name: 'Brkova karta', costs: 'Brkova karta košta', acc: 'Brkovu kartu', price: 200000, small: 50,
     desc: 'Pokazuje put do Otoka blaga. Treba ti nakon Špilje kostura.' },
 ];
 
 const MAX_ATTEMPTS = 3;
 const WELCOME = 'Ovo je trgovina trgovca Šime. Ovdje kupuješ opremu za brod. '
   + 'Kad nešto kupuješ, sam izračunaj koliko ti zlatnika ostaje!';
+const WELCOME_TASK = 'Ovo je trgovina trgovca Šime. Za svaku kupnju riješi jedan Šimin zadatak!';
+
+const priceOf = item => (currentTrack().scale === 'big' ? item.price : item.small);
 
 const $ = id => document.getElementById(id);
 
@@ -47,7 +55,7 @@ export function showShop() {
         </div>
         <div class="hud-group">${coinsHtml()}${muteHtml()}</div>
       </header>
-      ${parrotHtml(WELCOME)}
+      ${parrotHtml(moneyMath() ? WELCOME : WELCOME_TASK)}
       <section class="board panel" id="board"></section>
     </div>`;
   $('to-map').onclick = () => showMap();
@@ -72,7 +80,7 @@ function showItems() {
         <div class="card-icon">${art.shopIcon(item.id)}</div>
         <div class="card-name">${item.name}</div>
         <div class="card-desc">${item.desc}</div>
-        <div class="card-foot"><span class="card-price">${art.coin()}${fmt(item.price)}</span>${action}</div>
+        <div class="card-foot"><span class="card-price">${art.coin()}${fmt(priceOf(item))}</span>${action}</div>
       </div>`;
   };
   $('board').innerHTML = `
@@ -100,26 +108,38 @@ function wearSails(id) {
 
 function buy(item) {
   const s = game.save;
-  const enough = s.coins >= item.price;
-  const task = enough ? taskFromNumbers(s.coins, item.price, item.name) : taskFromNumbers(item.price, s.coins, item.name);
+  const price = priceOf(item);
+  const enough = s.coins >= price;
+  const treasureMaths = moneyMath();
+  if (!enough && !treasureMaths) {
+    sound.play('wrong');
+    say(`Za ${item.acc} trebaš <b>${nWord(price, ZLATNIK)}</b>, a imaš <b>${fmt(s.coins)}</b>. Skupi još <b>${fmt(price - s.coins)}</b> pa se vrati!`);
+    return;
+  }
+  let task;
+  if (!treasureMaths) task = makeTrackTask(pickSkill(game.save.math, currentTrack()));
+  else task = enough ? taskFromNumbers(s.coins, price, item.name) : taskFromNumbers(price, s.coins, item.name);
   let attempts = 0;
   let done = false;
+  let question;
+  if (!treasureMaths) question = `${item.costs} <b>${nWord(price, ZLATNIK)}</b>. Riješi Šimin zadatak i kupi!`;
+  else if (enough) question = `Imaš <b>${nWord(s.coins, ZLATNIK)}</b>. ${item.costs} <b>${fmt(price)}</b>. Koliko će ti zlatnika ostati?`;
+  else question = `${item.costs} <b>${fmt(price)}</b>, a ti imaš samo <b>${fmt(s.coins)}</b>. Koliko ti zlatnika još nedostaje?`;
   $('board').innerHTML = `
-    <div class="board-head"><span>${item.name}</span><span class="card-price">${art.coin()}${fmt(item.price)}</span></div>
-    <p class="shop-q">${enough
-      ? `Imaš <b>${nWord(s.coins, ZLATNIK)}</b>. ${item.costs} <b>${fmt(item.price)}</b>. Koliko će ti zlatnika ostati?`
-      : `${item.costs} <b>${fmt(item.price)}</b>, a ti imaš samo <b>${fmt(s.coins)}</b>. Koliko ti zlatnika još nedostaje?`}</p>
+    <div class="board-head"><span>${item.name}</span><span class="card-price">${art.coin()}${fmt(price)}</span></div>
+    <p class="shop-q">${question}</p>
     <div id="work" class="work"></div>
     <div id="feedback" class="feedback"></div>
     <div class="row-btns">
       <button class="btn" id="check">Provjeri</button>
       <button class="btn secondary" id="cancel">Odustani</button>
     </div>
-    <p class="keys-help">Upisuj znamenke zdesna nalijevo. Posuđivanje možeš zapisati iznad brojeva (strelica ↑). Enter = provjeri.</p>
+    <p class="keys-help">${helpText(task)}</p>
     ${keypadHtml()}`;
-  say(enough ? 'Prije kupnje izračunaj koliko će ti zlatnika ostati.'
+  if (!treasureMaths) say('Šime ti daje zadatak. Kad ga riješiš, oprema je tvoja!');
+  else say(enough ? 'Prije kupnje izračunaj koliko će ti zlatnika ostati.'
     : 'Nemaš dovoljno zlatnika. Izračunaj koliko ti još nedostaje, pa znaš koliko trebaš skupiti.');
-  const widget = new ColumnInput($('work'), task);
+  const widget = makeWidget($('work'), task);
   const feedback = (text, kind = '') => {
     $('feedback').textContent = text;
     $('feedback').className = `feedback ${kind}`;
@@ -129,7 +149,7 @@ function buy(item) {
   const complete = msg => {
     done = true;
     if (enough) {
-      addCoins(-item.price);
+      addCoins(-price);
       s.owned[item.id] = true;
       if (item.sails) s.sails = item.id;
       persist();
@@ -154,9 +174,12 @@ function buy(item) {
     if (r.status === 'ok') {
       widget.lock();
       feedback('Točno!', 'ok');
-      complete(enough
-        ? `Kupljeno: <b>${item.name}</b>! Ostalo ti je <b>${nWord(task.answer, ZLATNIK)}</b>. ${item.desc}`
-        : `Točno! Skupi još <b>${nWord(task.answer, ZLATNIK)}</b> pa se vrati po ${item.acc}.`);
+      if (!treasureMaths) complete(`Kupljeno: <b>${item.name}</b>! ${item.desc}`);
+      else {
+        complete(enough
+          ? `Kupljeno: <b>${item.name}</b>! Ostalo ti je <b>${nWord(task.answer, ZLATNIK)}</b>. ${item.desc}`
+          : `Točno! Skupi još <b>${nWord(task.answer, ZLATNIK)}</b> pa se vrati po ${item.acc}.`);
+      }
       return;
     }
     attempts++;
@@ -165,12 +188,12 @@ function buy(item) {
     if (attempts >= MAX_ATTEMPTS) {
       widget.reveal();
       feedback('Evo točnog rješenja.', 'bad');
-      complete(`<span class="small">Pogledajmo zajedno:</span>${fullSolution(task)}${enough ? `<br>Kupljeno: <b>${item.name}</b>!` : ''}`);
+      complete(`<span class="small">Pogledajmo zajedno:</span> ${solutionFor(task)}${enough ? `<br>Kupljeno: <b>${item.name}</b>!` : ''}`);
       return;
     }
     widget.markWrong(r);
-    feedback('Nije točno. Crvene kućice treba popraviti.', 'bad');
-    say(r.focus.kind === 'mark' ? borrowHint(task, r.focus.p, attempts) : columnHint(task, r.focus.p, attempts));
+    feedback(task.mode === 'mental' ? 'Nije točno. Pokušaj još jednom.' : 'Nije točno. Crvene kućice treba popraviti.', 'bad');
+    say(hintFor(task, r, attempts));
   };
 
   $('check').onclick = e => { e.currentTarget.blur(); check(); };

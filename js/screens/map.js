@@ -8,7 +8,7 @@ import { JUNGLE } from '../story/jungle.js';
 import { CAVE } from '../story/cave.js';
 import { TREASURE } from '../story/treasure.js';
 import {
-  game, stage, setKeys, persist, say, parrotHtml, coinsHtml, muteHtml, bindMute, isUnlocked, owns,
+  game, stage, setKeys, persist, say, parrotHtml, coinsHtml, muteHtml, bindMute, isUnlocked, owns, econ, currentTrack, isYoung,
 } from '../state.js';
 import { escapeHtml } from '../util.js';
 import { showTitle } from './title.js';
@@ -24,8 +24,7 @@ const LOCATIONS = [
   { id: 'blago', name: TREASURE.name, x: 1330, y: 300, labelX: 1330, labelY: 410 },
 ];
 
-// Krivonos only bothers sailors who have something to take.
-const MIN_COINS_FOR_PIRATES = 10000;
+// Krivonos only bothers sailors who have something to take (econ().minForPirates).
 const PIRATE_CHANCE = 0.4;
 const LEG_MS = 2200;
 
@@ -39,6 +38,7 @@ function defaultText() {
   if (!s.introSeen) {
     s.introSeen = true;
     persist();
+    if (isYoung()) return 'Ahoj! Ja sam papiga Lola. Tražimo blago! Prvo idemo u <b>luku</b>. Klikni na luku.';
     return 'Ahoj, kapetane! Ja sam papiga Lola. Stari gusar Brko sakrio je blago negdje na ovim otocima. '
       + 'Prvo moramo opremiti brod u <b>Luci Sidrište</b>. Trgovci su lukavi, zato dobro računaj! Klikni na luku.';
   }
@@ -62,6 +62,7 @@ function lockedText(id) {
 export function showMap(message) {
   setKeys(null);
   sailing = false;
+  document.body.classList.toggle('young', isYoung());
   const s = game.save;
   const locs = LOCATIONS.map(l => ({ ...l, open: isUnlocked(l.id), found: l.id === 'blago' && !!s.won }));
   stage.innerHTML = `
@@ -71,6 +72,7 @@ export function showMap(message) {
         <div class="hud-group">
           <button class="btn small secondary" id="home">Izbornik</button>
           <span class="captain">Kapetan ${escapeHtml(s.name)}</span>
+          <span class="track-tag">${currentTrack().name}</span>
         </div>
         <div class="hud-group">${coinsHtml()}
           <button class="btn small" id="shop">Trgovina</button>${muteHtml()}
@@ -140,7 +142,7 @@ function sail(from, to) {
     const left = at(leg, 1).x < at(leg, 0).x;
     inner.setAttribute('transform', left ? 'scale(-1 1)' : '');
   };
-  const meet = s.coins >= MIN_COINS_FOR_PIRATES && (s.trips === 0 || Math.random() < PIRATE_CHANCE);
+  const meet = s.coins >= econ().minForPirates && (s.trips === 0 || Math.random() < PIRATE_CHANCE);
   s.trips++;
   persist();
   say(`Dižemo sidro! Plovimo prema: <b>${nameOf(to)}</b>.`);
