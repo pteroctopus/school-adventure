@@ -7,6 +7,22 @@ import { escapeHtml } from '../util.js';
 import { VERSION } from '../version.js';
 import { showMap } from './map.js';
 
+// Phones and tablets: full screen hides the browser bars and gives the game room.
+function canFullscreen() {
+  return document.body.classList.contains('touch') && !!document.documentElement.requestFullscreen
+    && !document.fullscreenElement;
+}
+
+async function enterFullscreen(button) {
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    button.remove();
+    await screen.orientation?.lock?.('landscape');
+  } catch {
+    // Not allowed here (e.g. iPhone Safari) or no orientation lock: keep going as is.
+  }
+}
+
 export function showTitle() {
   setKeys(null);
   stage.innerHTML = `
@@ -18,7 +34,10 @@ export function showTitle() {
         <div id="title-actions"></div>
       </div>
       <div class="version">Verzija: ${escapeHtml(VERSION)}</div>
+      ${canFullscreen() ? '<button class="btn small fullscreen-btn" id="fullscreen">Cijeli zaslon</button>' : ''}
     </div>`;
+  const full = document.getElementById('fullscreen');
+  if (full) full.onclick = () => enterFullscreen(full);
   const box = document.getElementById('title-actions');
 
   const nameForm = isRestart => {

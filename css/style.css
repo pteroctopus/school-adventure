@@ -3,11 +3,21 @@
 
 * { box-sizing: border-box; }
 
+/* Light only: browsers with forced dark mode (Vivaldi, Chrome flags) must not
+   darken the board, or dark digits vanish on a darkened background. */
+:root { color-scheme: only light; }
+
 html, body {
   margin: 0;
   height: 100%;
   background: #0f2330;
   overflow: hidden;
+}
+
+/* Mobile browsers count 100vh without their toolbars, so the stage would be
+   cut off; dvh is the height that is really visible right now. */
+@supports (height: 100dvh) {
+  html, body { height: 100dvh; }
 }
 
 body {
@@ -19,6 +29,7 @@ body {
 .stage {
   position: relative;
   width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100dvw, calc(100dvh * 16 / 9));
   aspect-ratio: 16 / 9;
   overflow: hidden;
   container-type: size;
@@ -88,6 +99,7 @@ button { font: inherit; cursor: pointer; }
 }
 .welcome { font-size: 3.2cqh; margin: 0; }
 .warn { color: #8b1a10; font-size: 2.2cqh; margin: 1cqh 0 0; }
+.fullscreen-btn { position: absolute; right: 1.5cqw; top: 2cqh; }
 .version {
   position: absolute; right: 1.5cqw; bottom: 1.2cqh;
   font-size: 1.9cqh; color: #fff3d6; opacity: 0.85;
@@ -460,16 +472,16 @@ button { font: inherit; cursor: pointer; }
 .keypad { display: none; }
 .touch .keypad {
   display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
-  gap: 0.5cqh;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.8cqh;
   width: 100%;
   margin-top: 1cqh;
 }
 .touch .keys-help { display: none; }
 .keypad button {
-  height: 7.5cqh;
+  height: 8.5cqh;
   padding: 0;
-  font: inherit; font-size: 3.6cqh; font-weight: 800;
+  font: inherit; font-size: 4.2cqh; font-weight: 800;
   color: #2b1a0c;
   background: #fffaf0;
   border: 0.3cqh solid #c9ad74;

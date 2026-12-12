@@ -2,12 +2,10 @@
 // on the document, so each pad button just sends the key a physical keyboard
 // would. Shown only on touch devices (body.touch); "?touch" forces it for testing.
 
+// Two rows of seven, so the buttons are big enough for a child's finger.
 const KEYS = [
-  ...'1234567890'.split('').map(d => [d, d]),
-  ['Backspace', '⌫'],
-  ['ArrowLeft', '←'],
-  ['ArrowRight', '→'],
-  ['ArrowUp', '↑'],
+  ...'12345'.split('').map(d => [d, d]), ['ArrowLeft', '←'], ['ArrowRight', '→'],
+  ...'67890'.split('').map(d => [d, d]), ['ArrowUp', '↑'], ['Backspace', '⌫'],
 ];
 
 export function keypadHtml() {
